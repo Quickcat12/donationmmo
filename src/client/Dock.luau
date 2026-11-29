@@ -188,6 +188,10 @@ local function ensureModalGui(): ScreenGui
 	local screen = UICreate("ScreenGui", {
 		Name = "Modal",
 		ResetOnSpawn = false,
+		-- Sibling ordering: a window's contents always draw above the window itself.
+		-- (Script-made ScreenGuis default to Global, which put every menu's contents
+		-- underneath its own background - blank gray windows.)
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = 60,
 		IgnoreGuiInset = true,
 		Parent = player:WaitForChild("PlayerGui"),
