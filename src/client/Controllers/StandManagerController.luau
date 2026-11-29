@@ -160,7 +160,7 @@ local function buildPanel(hud: ScreenGui): Frame
 		Name = "StandManagerPanel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 18),
-		Size = UDim2.fromOffset(340, 448),
+		Size = UDim2.fromOffset(340, 500),
 		BackgroundColor3 = Theme.Panel,
 		Visible = false,
 		Parent = hud,
@@ -189,7 +189,7 @@ local function buildPanel(hud: ScreenGui): Frame
 
 	local discoverButton = UICreate("TextButton", {
 		Name = "DiscoverButton",
-		Position = UDim2.fromOffset(10, 72),
+		Position = UDim2.fromOffset(10, 120),
 		Size = UDim2.new(1, -20, 0, 32),
 		BackgroundColor3 = Theme.Accent,
 		Text = "Discover My Gamepasses",
@@ -200,8 +200,8 @@ local function buildPanel(hud: ScreenGui): Frame
 	}, { UICreate("UICorner", { CornerRadius = UDim.new(0, 8) }) }) :: TextButton
 
 	local scroll = UICreate("ScrollingFrame", {
-		Position = UDim2.fromOffset(10, 114),
-		Size = UDim2.new(1, -20, 1, -124),
+		Position = UDim2.fromOffset(10, 162),
+		Size = UDim2.new(1, -20, 1, -172),
 		BackgroundTransparency = 1,
 		CanvasSize = UDim2.new(0, 0, 0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -210,6 +210,36 @@ local function buildPanel(hud: ScreenGui): Frame
 	}, {
 		UICreate("UIListLayout", { Padding = UDim.new(0, 8) }),
 	})
+
+	-- Booth sign message: the PLS DONATE staple - "saving for a hoverbike!", "goal: 1k".
+	local messageBox = UICreate("TextBox", {
+		Name = "BoothMessage",
+		Position = UDim2.fromOffset(10, 76),
+		Size = UDim2.new(1, -96, 0, 36),
+		BackgroundColor3 = Theme.Background,
+		PlaceholderText = "Your booth sign (e.g. Saving for a Hoverbike!)",
+		Text = "",
+		ClearTextOnFocus = false,
+		TextWrapped = true,
+		Font = Theme.FontRegular,
+		TextSize = 13,
+		TextColor3 = Theme.TextPrimary,
+		PlaceholderColor3 = Theme.TextSecondary,
+		Parent = panel,
+	}, { UICreate("UICorner", { CornerRadius = UDim.new(0, 8) }) }) :: TextBox
+	local messageSet = UICreate("TextButton", {
+		Position = UDim2.new(1, -80, 0, 76),
+		Size = UDim2.fromOffset(70, 36),
+		BackgroundColor3 = Theme.Success,
+		Text = "Set sign",
+		Font = Theme.Font,
+		TextSize = 13,
+		TextColor3 = Theme.Background,
+		Parent = panel,
+	}, { UICreate("UICorner", { CornerRadius = UDim.new(0, 8) }) }) :: TextButton
+	messageSet.Activated:Connect(function()
+		Net.get(RemoteNames.Events.RequestSetBoothMessage):FireServer(string.sub(messageBox.Text, 1, 60))
+	end)
 
 	local setEvent = Net.get(RemoteNames.Events.RequestSetDonationGamepass)
 	local discoverEvent = Net.get(RemoteNames.Events.RequestDiscoverGamepasses)

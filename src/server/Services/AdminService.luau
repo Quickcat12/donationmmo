@@ -24,6 +24,7 @@ local XPService = require(script.Parent.XPService)
 local CosmeticService = require(script.Parent.CosmeticService)
 local ServerBoostService = require(script.Parent.ServerBoostService)
 local ItemService = require(script.Parent.ItemService)
+local FunService = require(script.Parent.FunService)
 local ItemConfig = require(Shared.Config.ItemConfig)
 
 local AdminService = {}
@@ -205,6 +206,12 @@ local COMMANDS: { [string]: Handler } = {
 			end
 		end
 		return false, "No item with that name."
+	end,
+	event = function(_admin, _target, value)
+		if type(value) ~= "string" or not FunService.runEvent(string.lower(value)) then
+			return false, "Type rain, rush or treasure."
+		end
+		return true, `Started event: {value}.`
 	end,
 	kick = function(admin, target)
 		if not target then

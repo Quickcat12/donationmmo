@@ -65,6 +65,8 @@ export type PlayerProfile = {
 	boothEffects: { [string]: boolean },
 	boothTheme: string?,
 	boothEffect: string?,
+	boothMessage: string, -- custom booth sign text (filtered)
+	spins: { extra: number, lastFree: number }, -- free spin wheel (never sold)
 }
 
 local PlayerDataSchema = {}
@@ -117,6 +119,11 @@ PlayerDataSchema.Default = {
 	boothEffects = {},
 	boothTheme = nil,
 	boothEffect = nil,
+	boothMessage = "",
+	spins = {
+		extra = 1, -- a first spin on the house
+		lastFree = 0,
+	},
 } :: PlayerProfile
 
 PlayerDataSchema.ProfileStoreName = "PlayerData_v1"

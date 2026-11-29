@@ -24,7 +24,12 @@ local QuestService = require(script.Parent.QuestService)
 local StandService = require(script.Parent.StandService)
 local HypeService = require(script.Parent.HypeService)
 
+local Signal = require(Shared.Util.Signal)
+
 local DonationService = {}
+
+-- (donor: Player, receiver: Player, robux: number) after every verified donation.
+DonationService.Donated = Signal.new()
 
 local MAX_GAMEPASS_SLOTS = 6
 local BIG_DONATION_THRESHOLD_ROBUX = 1000
@@ -185,6 +190,14 @@ local function onReportGamepassDonation(donor: Player, receiverUserId: unknown, 
 	receiverProfile.stand.totalReceived += robuxPrice
 
 	HypeService.addDonation(robuxPrice, donor.Name)
+	DonationService.Donated:Fire(donor, receiver, robuxPrice)
+	-- Every donation is public: a feed banner for the whole server, not only the big ones.
+	Net.get(RemoteNames.Events.DonationFeed):FireAllClients({
+		donorName = donor.Name,
+		receiverName = receiver.Name,
+		robux = robuxPrice,
+		donorColor = donor:GetAttribute("RankColor"),
+	})
 	StandService.refreshRaisedDisplay(receiver)
 	XPService.refreshDonationStats(donor)
 	XPService.refreshDonationStats(receiver)

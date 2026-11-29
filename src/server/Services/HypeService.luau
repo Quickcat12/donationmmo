@@ -34,6 +34,8 @@ local SOURCE_POINTS: { { any } } = {
 	{ "booth_duty", 4 },
 	{ "playtime", 1 },
 	{ "daily_streak", 10 },
+	{ "orb", 1 },
+	{ "treasure", 60 },
 }
 
 local points = 0

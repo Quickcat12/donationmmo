@@ -33,6 +33,7 @@ local SEA_FLOOR_Y = -30
 local STAND_COUNT = 30
 local BOOTH_RADIUS = 108
 local WorldStyles = require(script.Parent.WorldStyles)
+local SkyLadder = require(script.Parent.SkyLadder)
 type Style = WorldStyles.Style
 
 -- The world being built. Set at the top of IslandBuilder.build(); every helper below
@@ -877,6 +878,33 @@ local function buildPlaza(parent: Instance)
 		local angle = i / 12 * math.pi * 2 + math.pi / 12
 		buildLamp(plaza, Vector3.new(math.cos(angle) * (PLAZA_RADIUS - 3), GROUND_Y + 0.6, math.sin(angle) * (PLAZA_RADIUS - 3)))
 	end
+
+	-- Tall pennant poles around the plaza in the world's colours: height and colour
+	-- from across the island, so the plaza reads as the place to be.
+	local flagColors = { COLORS.canvasStripe, COLORS.accent, COLORS.canvas }
+	for i = 0, 7 do
+		local angle = (i + 0.5) / 8 * math.pi * 2 + math.pi / 8
+		local base = Vector3.new(math.cos(angle) * (PLAZA_RADIUS + 9), GROUND_Y, math.sin(angle) * (PLAZA_RADIUS + 9))
+		uprightCylinder({ Name = "FlagPole", Material = Enum.Material.Metal, Color = COLORS.iron, Parent = plaza }, base + Vector3.new(0, 11, 0), 22, 0.6)
+		part({
+			Name = "Flag",
+			Size = Vector3.new(0.15, 4, 7),
+			CFrame = CFrame.lookAt(base + Vector3.new(0, 19.5, 0), Vector3.new(0, GROUND_Y + 19.5, 0)) * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, 0, 3.6),
+			Material = Enum.Material.Fabric,
+			Color = flagColors[i % #flagColors + 1],
+			CanCollide = false,
+			Parent = plaza,
+		})
+		part({
+			Name = "FlagTop",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(1, 1, 1),
+			CFrame = CFrame.new(base + Vector3.new(0, 22.3, 0)),
+			Material = S.trimMaterial,
+			Color = COLORS.stoneDark,
+			Parent = plaza,
+		})
+	end
 end
 
 ------------------------------------------------------------------------------------
@@ -1010,14 +1038,19 @@ local function buildBooth(parent: Instance, index: number, standCf: CFrame)
 	})
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Sign"
-	billboard.Size = UDim2.fromScale(9, 3.8)
-	billboard.StudsOffset = Vector3.new(0, 1.2, 0)
+	billboard.Size = UDim2.fromScale(10, 5.2)
+	billboard.StudsOffset = Vector3.new(0, 2, 0)
 	billboard.MaxDistance = 220
 	billboard.LightInfluence = 0
 	billboard.Parent = signPost
-	signLabel("OwnerLabel", 0, 0.4, Enum.Font.GothamBold, Color3.fromRGB(245, 245, 248), billboard).Text = "Empty Booth"
-	signLabel("TitleLabel", 0.4, 0.27, Enum.Font.GothamMedium, Color3.fromRGB(180, 180, 185), billboard)
-	signLabel("RaisedLabel", 0.68, 0.3, Enum.Font.GothamBold, Color3.fromRGB(255, 205, 70), billboard)
+	signLabel("OwnerLabel", 0, 0.27, Enum.Font.GothamBold, Color3.fromRGB(245, 245, 248), billboard).Text = "Empty Booth"
+	-- The owner's own sign text (filtered), PLS DONATE style.
+	local message = signLabel("MessageLabel", 0.28, 0.3, Enum.Font.GothamBold, Color3.fromRGB(255, 255, 255), billboard)
+	message.TextWrapped = true
+	message.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+	message.BackgroundTransparency = 0.35
+	signLabel("TitleLabel", 0.6, 0.18, Enum.Font.GothamMedium, Color3.fromRGB(180, 180, 185), billboard)
+	signLabel("RaisedLabel", 0.79, 0.21, Enum.Font.GothamBold, Color3.fromRGB(255, 205, 70), billboard)
 
 	local effectAttachment = Instance.new("Attachment")
 	effectAttachment.Name = "EffectAttachment"
@@ -1065,13 +1098,60 @@ local function buildBooths(parent: Instance)
 		{ from = math.rad(112), to = math.rad(252) }, -- west arc, south -> north
 	}
 	local index = 0
+	local arcFrames: { { CFrame } } = { {}, {} }
 	for i = 0, perArc - 1 do
-		for _, arc in arcs do
+		for a, arc in arcs do
 			index += 1
 			local angle = lerp(arc.from, arc.to, i / (perArc - 1))
 			local pos = Vector3.new(math.cos(angle) * BOOTH_RADIUS, GROUND_Y, math.sin(angle) * BOOTH_RADIUS)
 			local cf = CFrame.lookAt(pos, Vector3.new(0, GROUND_Y, 0))
 			buildBooth(folder, index, cf)
+			table.insert(arcFrames[a], cf)
+		end
+	end
+
+	-- Festival string lights draped between neighbouring booths' front posts: the
+	-- cheapest way to make a market feel busy and warm, especially at dusk/night worlds.
+	local bulbColors = { COLORS.lampGlow, COLORS.accent, Color3.fromRGB(255, 150, 120), COLORS.lampGlow }
+	for _, frames in arcFrames do
+		for i = 1, #frames - 1 do
+			local from = (frames[i] * CFrame.new(-5, 8.4, -3)).Position
+			local to = (frames[i + 1] * CFrame.new(5, 8.4, -3)).Position
+			local segments = 8
+			local prev = from
+			for s = 1, segments do
+				local t = s / segments
+				local sag = math.sin(math.pi * t) * 1.6
+				local point = from:Lerp(to, t) - Vector3.new(0, sag, 0)
+				local length = (point - prev).Magnitude
+				part({
+					Name = "LightString",
+					Size = Vector3.new(0.08, 0.08, length),
+					CFrame = CFrame.lookAt((point + prev) / 2, point),
+					Material = Enum.Material.SmoothPlastic,
+					Color = Color3.fromRGB(40, 40, 44),
+					CanCollide = false,
+					CanQuery = false,
+					CastShadow = false,
+					Parent = folder,
+				})
+				if s < segments then
+					local bulb = part({
+						Name = "Bulb",
+						Shape = Enum.PartType.Ball,
+						Size = Vector3.new(0.45, 0.45, 0.45),
+						CFrame = CFrame.new(point - Vector3.new(0, 0.3, 0)),
+						Material = Enum.Material.Neon,
+						Color = bulbColors[(i + s) % #bulbColors + 1],
+						CanCollide = false,
+						CanQuery = false,
+						CastShadow = false,
+						Parent = folder,
+					})
+					local _ = bulb
+				end
+				prev = point
+			end
 		end
 	end
 
@@ -1304,6 +1384,71 @@ local function buildPortal(parent: Instance)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = pad
 	CollectionService:AddTag(prompt, TAGS.teleporterPrompt)
+end
+
+-- The Server Board: a giant screen behind the portal showing what this server has
+-- raised, the live donation feed and the top donor (ServerBoardService fills it in).
+-- Donations are the game's heartbeat; this makes every one of them public.
+local function buildServerBoard(parent: Instance)
+	local z = -104
+	local y = GROUND_Y
+	for _, side in { -1, 1 } do
+		part({
+			Name = "BoardPillar",
+			Size = Vector3.new(3, 36, 3),
+			CFrame = CFrame.new(side * 21, y + 18, z),
+			Material = S.trimMaterial,
+			Color = COLORS.stone,
+			Parent = parent,
+		})
+	end
+	local frame = part({
+		Name = "BoardFrame",
+		Size = Vector3.new(42, 21, 1.2),
+		CFrame = CFrame.new(0, y + 25, z),
+		Material = Enum.Material.Metal,
+		Color = Color3.fromRGB(30, 30, 36),
+		Parent = parent,
+	})
+	local screen = part({
+		Name = "ServerBoard",
+		Size = Vector3.new(40, 19, 0.2),
+		CFrame = CFrame.new(0, y + 25, z + 0.7),
+		Material = Enum.Material.SmoothPlastic,
+		Color = Color3.fromRGB(14, 16, 24),
+		CanCollide = false,
+		Parent = parent,
+	})
+	local _ = frame
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "BoardGui"
+	gui.Face = Enum.NormalId.Back -- faces the plaza (+Z)
+	gui.CanvasSize = Vector2.new(1000, 475)
+	gui.LightInfluence = 0
+	gui.Brightness = 1.4
+	gui.Parent = screen
+	local function label(name: string, y0: number, h: number, size: number, color: Color3, font: Enum.Font?): TextLabel
+		local l = Instance.new("TextLabel")
+		l.Name = name
+		l.Position = UDim2.fromOffset(30, y0)
+		l.Size = UDim2.new(1, -60, 0, h)
+		l.BackgroundTransparency = 1
+		l.Text = ""
+		l.TextSize = size
+		l.Font = font or Enum.Font.GothamBold
+		l.TextColor3 = color
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.Parent = gui
+		return l
+	end
+	label("Title", 16, 50, 40, COLORS.accent, Enum.Font.GothamBlack).Text = `{string.upper(S.archText)}  ·  LIVE`
+	label("Raised", 74, 64, 56, Color3.fromRGB(255, 210, 80), Enum.Font.GothamBlack).Text = "💰 0 R$ raised in this server"
+	label("TopDonor", 142, 40, 30, Color3.fromRGB(200, 230, 255)).Text = "👑 Top donor: be the first!"
+	label("FeedHeader", 196, 30, 24, Color3.fromRGB(150, 150, 165)).Text = "RECENT DONATIONS"
+	for i = 1, 5 do
+		label(`Feed{i}`, 196 + i * 46, 42, 30, Color3.fromRGB(235, 235, 240), Enum.Font.Gotham).Text = if i == 1 then "Donate at any booth to appear here" else ""
+	end
+	CollectionService:AddTag(screen, "ServerBoard")
 end
 
 local function buildPrestigePedestal(parent: Instance, index: number, total: number)
@@ -1733,6 +1878,10 @@ function IslandBuilder.build(root: Instance, style: Style?, world: { id: string,
 	buildShowcase(root)
 	buildLandmarks(root)
 	buildFeatures(root)
+	buildServerBoard(root)
+	if world then
+		SkyLadder.build(root, world :: any, Vector3.new(0, GROUND_Y, -78))
+	end
 
 	local obbies = Instance.new("Folder")
 	obbies.Name = "Obbies"

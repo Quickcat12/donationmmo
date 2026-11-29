@@ -207,6 +207,7 @@ local function build()
 		{ label = "Give Title", command = "giveTitle", color = Color3.fromRGB(255, 190, 90) },
 		{ label = "Give Tokens", command = "giveTokens", color = Color3.fromRGB(255, 210, 90) },
 		{ label = "Give Item", command = "giveItem", color = Color3.fromRGB(255, 150, 90) },
+		{ label = "Start Event", command = "event", color = Color3.fromRGB(255, 205, 70) },
 		{ label = "Announce", command = "announce", color = Color3.fromRGB(120, 200, 255) },
 		{ label = "Bless Server", command = "blessing", color = Color3.fromRGB(200, 160, 255) },
 		{ label = "Kick", command = "kick", color = Theme.Danger },

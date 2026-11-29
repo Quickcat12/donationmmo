@@ -33,6 +33,20 @@ QuestConfig.DailyQuests = {
 		goalCount = 3,
 		xpReward = 600,
 	},
+	{
+		id = "daily_orbs_40",
+		tag = "orb_collect",
+		description = "Collect 40 Token orbs",
+		goalCount = 40,
+		xpReward = 350,
+	},
+	{
+		id = "daily_spin",
+		tag = "spin",
+		description = "Spin the wheel",
+		goalCount = 1,
+		xpReward = 150,
+	},
 	-- Replaces "visit a different world" until every world's placeId is filled in
 	-- (WorldConfig): with travel disabled nobody could finish it, and an impossible
 	-- daily teaches players to ignore the quest panel.

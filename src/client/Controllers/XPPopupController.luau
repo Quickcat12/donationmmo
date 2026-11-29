@@ -91,7 +91,7 @@ local function build()
 	Dock.autoScale(toastStack)
 
 	popSound = Instance.new("Sound")
-	popSound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+	popSound.SoundId = "rbxasset://sounds/volume_slider.ogg"
 	popSound.Volume = 0.25
 	popSound.Parent = SoundService
 end

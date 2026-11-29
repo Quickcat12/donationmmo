@@ -117,6 +117,11 @@ function XPService.getMultiplierFor(player: Player, source: string): number
 	for _, provider in multiplierProviders do
 		extra *= provider()
 	end
+	-- Personal 2x boost from the spin wheel.
+	local boostUntil = player:GetAttribute("PersonalBoostUntil")
+	if type(boostUntil) == "number" and os.time() < boostUntil then
+		extra *= 2
+	end
 	return rank.xpMultiplier * currentWorldMultiplier * vipMultiplier * ServerBoostService.getMultiplier() * extra
 end
 

@@ -40,6 +40,15 @@ export type RemoteName =
 	| "RequestBoothStyle"
 	| "BoothStyleUpdated"
 	| "HypeUpdated"
+	| "DonationFeed"
+	| "OrbCollected"
+	| "GiftsUpdated"
+	| "RequestClaimGift"
+	| "SpinUpdated"
+	| "RequestSpin"
+	| "SpinResult"
+	| "EventAnnouncement"
+	| "RequestSetBoothMessage"
 
 local RemoteNames = {
 	Events = {
@@ -76,7 +85,16 @@ local RemoteNames = {
 		RequestBuyItem = "RequestBuyItem", -- client -> server, buy a shop item (Tokens) or prompt its Game Pass
 		RequestBoothStyle = "RequestBoothStyle", -- client -> server, (action "buy"|"equip"|"unequip", kind "theme"|"effect", id)
 		BoothStyleUpdated = "BoothStyleUpdated", -- server -> client, owned/equipped booth themes and effects
-		HypeUpdated = "HypeUpdated", -- server -> all clients, Server Hype meter { points, goal, activeUntil, multiplier }
+		HypeUpdated = "HypeUpdated",
+		DonationFeed = "DonationFeed", -- server -> all, every verified donation { donorName, receiverName, robux }
+		OrbCollected = "OrbCollected", -- server -> client, a Token orb was collected { position, tokens, rare }
+		GiftsUpdated = "GiftsUpdated", -- server -> client, timed gift state { elapsed, claimed }
+		RequestClaimGift = "RequestClaimGift", -- client -> server, claim timed gift by index
+		SpinUpdated = "SpinUpdated", -- server -> client, spin wheel state { extra, freeIn }
+		RequestSpin = "RequestSpin", -- client -> server, spin the free wheel
+		SpinResult = "SpinResult", -- server -> client, winning segment index (client animates, server pays after)
+		EventAnnouncement = "EventAnnouncement", -- server -> all, big event banner { title, subtitle, color, seconds }
+		RequestSetBoothMessage = "RequestSetBoothMessage", -- client -> server, custom booth sign text (filtered server-side) -- server -> all clients, Server Hype meter { points, goal, activeUntil, multiplier }
 		RequestEquipTrail = "RequestEquipTrail", -- client -> server, equip an owned trail ("" = none) -- server -> client, success/failure text for the admin panel
 		SessionRewardTick = "SessionRewardTick", -- server -> client, next playtime payout timing + whether the player is on booth duty
 		DiscoverGamepassesResult = "DiscoverGamepassesResult", -- server -> client, the discovered list (or an error reason)

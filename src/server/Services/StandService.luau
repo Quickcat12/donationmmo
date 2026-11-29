@@ -151,6 +151,7 @@ local function assignStand(player: Player)
 	updateRaisedLabel(stand, profile and profile.stand.totalReceived or 0)
 
 	standByOwner[player] = stand
+	StandService.applyMessage(player)
 	StandService.StandAssigned:Fire(player)
 end
 
@@ -162,6 +163,11 @@ local function releaseStand(player: Player)
 		stand:SetAttribute("Tier", 1)
 		updateStandVisual(stand, nil, 1)
 		updateRaisedLabel(stand, nil)
+		local sign = stand:FindFirstChild("SignPost") and (stand :: any).SignPost:FindFirstChild("Sign")
+		local message = sign and sign:FindFirstChild("MessageLabel") :: TextLabel?
+		if message then
+			message.Text = ""
+		end
 		standByOwner[player] = nil
 		StandService.StandReleased:Fire(stand)
 	end
@@ -169,6 +175,69 @@ end
 
 function StandService.getStand(player: Player): Model?
 	return standByOwner[player]
+end
+
+------------------------------------------------------------------------------------
+-- Booth sign message (filtered)
+------------------------------------------------------------------------------------
+
+local TextService = game:GetService("TextService")
+local lastMessageAt: { [Player]: number } = {}
+
+local function setMessageLabel(stand: Model, text: string)
+	local signPost = stand:FindFirstChild("SignPost")
+	local billboard = signPost and signPost:FindFirstChild("Sign")
+	local label = billboard and billboard:FindFirstChild("MessageLabel") :: TextLabel?
+	if label then
+		label.Text = text
+	end
+end
+
+-- Custom sign text must go through Roblox's filter before anyone else sees it.
+local function filtered(player: Player, text: string): string?
+	local ok, result = pcall(function()
+		return TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
+	end)
+	return if ok then result else nil
+end
+
+local function onSetMessage(player: Player, text: unknown)
+	if type(text) ~= "string" then
+		return
+	end
+	local now = os.clock()
+	if now - (lastMessageAt[player] or 0) < 3 then
+		return
+	end
+	lastMessageAt[player] = now
+	local profile = PlayerDataService.get(player)
+	if not profile then
+		return
+	end
+	local clean = filtered(player, string.sub(text, 1, 60))
+	if not clean then
+		return
+	end
+	profile.boothMessage = clean
+	local stand = standByOwner[player]
+	if stand then
+		setMessageLabel(stand, clean)
+	end
+end
+
+function StandService.applyMessage(player: Player)
+	local profile = PlayerDataService.get(player)
+	local stand = standByOwner[player]
+	if not profile or not stand or profile.boothMessage == "" then
+		return
+	end
+	-- Re-filter on every join: filter rules change, and stored text must stay safe.
+	task.spawn(function()
+		local clean = filtered(player, profile.boothMessage)
+		if clean and standByOwner[player] == stand then
+			setMessageLabel(stand, clean)
+		end
+	end)
 end
 
 -- Called by DonationService after a successful donation so the sign's "X R$ raised"
@@ -271,6 +340,7 @@ function StandService.start()
 	CollectionService:GetInstanceAddedSignal(STAND_TAG):Connect(hookStand)
 
 	PlayerDataService.DataLoaded:Connect(assignStand)
+	Net.get(RemoteNames.Events.RequestSetBoothMessage).OnServerEvent:Connect(onSetMessage)
 	Players.PlayerRemoving:Connect(releaseStand)
 
 	XPService.RankChanged:Connect(function(player: Player, _oldRank: RankConfig.RankInfo, newRank: RankConfig.RankInfo)
