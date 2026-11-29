@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemConfig = require(Shared.Config.ItemConfig)
 local BoothConfig = require(Shared.Config.BoothConfig)
+local SkinConfig = require(Shared.Config.SkinConfig)
 local RankConfig = require(Shared.Config.RankConfig)
 local WorldConfig = require(Shared.Config.WorldConfig)
 local Net = require(Shared.Net.Net)
@@ -282,6 +283,101 @@ local function renderBooth()
 	end
 end
 
+type SkinState = { equipped: string, rank: string, unlockedOrder: number, pending: boolean }
+local skins: SkinState = { equipped = "", rank = "Gray", unlockedOrder = 1, pending = false }
+
+local function skinCard(skin: SkinConfig.Skin?, order: number)
+	local rankInfo = skin and RankConfig.getRankByName(skin.rank)
+	local wearable = not skin or (rankInfo and rankInfo.order or 1) <= skins.unlockedOrder
+	local id = skin and skin.id or ""
+	local equipped = skins.equipped == id
+	local swatchColor = skin and (skin.body or skin.sigil) or Theme.Background
+	local card = UICreate("Frame", {
+		Size = UDim2.new(1, 0, 0, 70),
+		LayoutOrder = order,
+		BackgroundColor3 = Theme.PanelLight,
+		Parent = list,
+	}, {
+		UICreate("UICorner", { CornerRadius = UDim.new(0, 10) }),
+		UICreate("UIStroke", { Color = skin and skin.sigil or Theme.Accent, Transparency = wearable and 0.4 or 0.85, Thickness = 1.5 }),
+		UICreate("Frame", {
+			Position = UDim2.fromOffset(10, 10),
+			Size = UDim2.fromOffset(50, 50),
+			BackgroundColor3 = swatchColor,
+			BackgroundTransparency = wearable and 0 or 0.6,
+		}, {
+			UICreate("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			UICreate("UIStroke", { Color = skin and skin.sigil or Theme.TextSecondary, Thickness = 3 }),
+			UICreate("TextLabel", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Text = if skin then "◆" else "🙂",
+				TextSize = 22,
+				Font = Theme.Font,
+				TextColor3 = skin and skin.sigil or Theme.TextPrimary,
+			}),
+		}),
+		UICreate("TextLabel", {
+			Position = UDim2.fromOffset(72, 8),
+			Size = UDim2.new(1, -190, 0, 20),
+			BackgroundTransparency = 1,
+			Text = skin and skin.name or "Your own avatar",
+			Font = Theme.Font,
+			TextSize = 15,
+			TextColor3 = if wearable then (skin and skin.sigil or Theme.TextPrimary) else Theme.TextSecondary,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}),
+		UICreate("TextLabel", {
+			Position = UDim2.fromOffset(72, 30),
+			Size = UDim2.new(1, -190, 0, 34),
+			BackgroundTransparency = 1,
+			Text = skin and skin.description or "No class skin.",
+			TextWrapped = true,
+			Font = Theme.FontRegular,
+			TextSize = 12,
+			TextColor3 = Theme.TextSecondary,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		}),
+	})
+	local label = if equipped then "Wearing" elseif wearable then "Wear" else `🔒 {skin and skin.rank or ""}`
+	local button = UICreate("TextButton", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(100, 38),
+		BackgroundColor3 = if equipped then Theme.Success elseif wearable then Theme.Accent else Theme.Background,
+		Text = label,
+		TextScaled = true,
+		Font = Theme.Font,
+		TextColor3 = if wearable then Theme.Background else Theme.TextSecondary,
+		AutoButtonColor = wearable and not equipped,
+		Parent = card,
+	}, {
+		UICreate("UICorner", { CornerRadius = UDim.new(0, 8) }),
+		UICreate("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
+	}) :: TextButton
+	if wearable and not equipped then
+		button.Activated:Connect(function()
+			Net.get(RemoteNames.Events.RequestEquipSkin):FireServer(id)
+		end)
+	end
+end
+
+local function renderSkins()
+	if skins.pending then
+		sectionHeader(`✨ Visit the Sculptor at the Ship Dock to become {skins.rank}`, 0)
+	end
+	sectionHeader("CLASS SKINS · every Color wears its colour", 1)
+	skinCard(nil, 2)
+	for i, skin in SkinConfig.Skins do
+		local info = RankConfig.getRankByName(skin.rank)
+		-- Your class first, then the classes above you (a reason to climb), then below.
+		local o = info and info.order or 1
+		local key = if o == skins.unlockedOrder then 10 elseif o > skins.unlockedOrder then 100 + o * 10 else 300 + o * 10
+		skinCard(skin, key + i)
+	end
+end
+
 local function render()
 	for _, child in list:GetChildren() do
 		if child:IsA("Frame") or child:IsA("TextLabel") then
@@ -290,6 +386,8 @@ local function render()
 	end
 	if currentTab == "booth" then
 		renderBooth()
+	elseif currentTab == "skins" then
+		renderSkins()
 	end
 	local order = 0
 	for _, item in ItemConfig.Items do
@@ -377,9 +475,9 @@ local function build()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	for i, spec in { { "shop", "💰 Shop" }, { "booth", "🏪 Booth" }, { "gamepass", "💎 Passes" }, { "owned", "🎒 Mine" } } do
+	for i, spec in { { "shop", "💰 Shop" }, { "skins", "◆ Skins" }, { "booth", "🏪 Booth" }, { "gamepass", "💎 Pass" }, { "owned", "🎒 Mine" } } do
 		local b = UICreate("TextButton", {
-			Size = UDim2.new(1 / 4, -5, 1, 0),
+			Size = UDim2.new(1 / 5, -5, 1, 0),
 			LayoutOrder = i,
 			Text = spec[2],
 			Font = Theme.Font,
@@ -447,6 +545,10 @@ function ItemsController.start()
 	build()
 	Net.get(RemoteNames.Events.BoothStyleUpdated).OnClientEvent:Connect(function(payload: BoothState)
 		booth = payload
+		render()
+	end)
+	Net.get(RemoteNames.Events.SkinsUpdated).OnClientEvent:Connect(function(payload: SkinState)
+		skins = payload
 		render()
 	end)
 	Net.get(RemoteNames.Events.ItemsUpdated).OnClientEvent:Connect(function(payload: State)

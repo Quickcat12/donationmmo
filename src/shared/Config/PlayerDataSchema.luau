@@ -67,6 +67,8 @@ export type PlayerProfile = {
 	boothEffect: string?,
 	boothMessage: string, -- custom booth sign text (filtered)
 	spins: { extra: number, lastFree: number }, -- free spin wheel (never sold)
+	equippedSkin: string, -- class skin id (SkinConfig), "" = the player's own avatar
+	skinRank: string, -- the class the Sculptor last dressed you as (arrival transformation)
 }
 
 local PlayerDataSchema = {}
@@ -124,6 +126,8 @@ PlayerDataSchema.Default = {
 		extra = 1, -- a first spin on the house
 		lastFree = 0,
 	},
+	equippedSkin = "",
+	skinRank = "",
 } :: PlayerProfile
 
 PlayerDataSchema.ProfileStoreName = "PlayerData_v1"

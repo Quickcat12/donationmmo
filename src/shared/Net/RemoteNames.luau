@@ -35,6 +35,11 @@ export type RemoteName =
 	| "AdminCommand"
 	| "AdminResult"
 	| "ItemsUpdated"
+	| "RequestEquipSkin"
+	| "SkinsUpdated"
+	| "CaptainDialog"
+	| "RequestBoardShip"
+	| "ShipCutscene"
 	| "RequestBuyItem"
 	| "RequestEquipTrail"
 	| "RequestBoothStyle"
@@ -82,6 +87,11 @@ local RemoteNames = {
 		AdminCommand = "AdminCommand", -- client -> server, an admin panel action (server re-checks group rank every time)
 		AdminResult = "AdminResult",
 		ItemsUpdated = "ItemsUpdated", -- server -> client, { tokens, owned, equippedTrail, worldOrder }
+		RequestEquipSkin = "RequestEquipSkin", -- client -> server, wear a class skin ("" = your own avatar)
+		SkinsUpdated = "SkinsUpdated", -- server -> client, { equipped, rank }
+		CaptainDialog = "CaptainDialog", -- server -> client, Captain Colloway's lines { lines, canBoard, nextColor }
+		RequestBoardShip = "RequestBoardShip", -- client -> server, "take me" - server re-checks the level gate
+		ShipCutscene = "ShipCutscene", -- server -> client, { phase = "depart"|"arrive", ... } plays the Torch Ship cutscene
 		RequestBuyItem = "RequestBuyItem", -- client -> server, buy a shop item (Tokens) or prompt its Game Pass
 		RequestBoothStyle = "RequestBoothStyle", -- client -> server, (action "buy"|"equip"|"unequip", kind "theme"|"effect", id)
 		BoothStyleUpdated = "BoothStyleUpdated", -- server -> client, owned/equipped booth themes and effects
