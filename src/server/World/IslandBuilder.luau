@@ -1261,6 +1261,10 @@ local function buildArrival(parent: Instance)
 		for _, side in { -1, 1 } do
 			uprightCylinder({ Name = "Piling", Material = Enum.Material.Wood, Color = COLORS.woodDark, Parent = folder },
 				Vector3.new(side * 5.6, -8, z), 24, 1.4)
+			-- Gap in the east rail for the Torch Ship's gangway (ShipService).
+			if side == 1 and z == pierStart + 6 + 12 * 7 then
+				continue
+			end
 			part({
 				Name = "Rail",
 				Size = Vector3.new(0.4, 0.4, 12),
@@ -1276,7 +1280,7 @@ local function buildArrival(parent: Instance)
 	addDiscovery(folder, "pier_end", "End of the Pier", Vector3.new(0, 6, pierEnd - 6), Vector3.new(12, 8, 10), 150)
 
 	-- A rowboat tied up beside the pier.
-	local boatCf = CFrame.new(11, 0.6, 290) * CFrame.Angles(0, math.rad(4), 0)
+	local boatCf = CFrame.new(-11, 0.6, 290) * CFrame.Angles(0, math.rad(4), 0)
 	local boat = tryAsset("Rowboat", boatCf, folder)
 	if not boat then
 		part({ Name = "Hull", Size = Vector3.new(5, 2, 14), CFrame = boatCf, Material = Enum.Material.WoodPlanks, Color = COLORS.wood, Parent = folder })
