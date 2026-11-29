@@ -15,7 +15,7 @@ local Workspace = game:GetService("Workspace")
 -- Each Blender export is one "set" with its own grid spacing and asset order.
 local SETS = {
 	{ grid = 20, order = { "Scooter", "Hoverboard", "Hoverbike", "Jetpack", "MoneyGun", "ConfettiPopper", "Balloon" } }, -- items.py
-	{ grid = 40, order = { "Sword", "Razor", "TorchShip" } }, -- duel_ship.py
+	{ grid = 90, order = { "Sword", "Razor", "TorchShip", "Dagger", "Pistol", "Blaster", "Saber", "PulseFist" } }, -- duel_ship.py
 }
 
 local ROLE: { [string]: { material: Enum.Material, color: Color3, transparency: number? } } = {
@@ -39,6 +39,7 @@ local ROLE: { [string]: { material: Enum.Material, color: Color3, transparency: 
 	Trim = { material = Enum.Material.Foil, color = Color3.fromRGB(220, 175, 70) },
 	Glass = { material = Enum.Material.Glass, color = Color3.fromRGB(150, 200, 240), transparency = 0.35 },
 	Engine = { material = Enum.Material.Metal, color = Color3.fromRGB(50, 52, 60) },
+	Hatch = { material = Enum.Material.Metal, color = Color3.fromRGB(70, 64, 58) },
 }
 
 local function toRoblox(blender: Vector3): Vector3

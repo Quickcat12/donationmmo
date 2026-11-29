@@ -2,6 +2,24 @@
 
 local Controllers = script.Parent.Controllers
 
+-- Menus wear the island's Color: accents and a faint tint of the class colour on every
+-- panel (Gray keeps the default gold accent so the start island isn't drab).
+do
+	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+	local Theme = require(Shared.Util.Theme)
+	local WorldConfig = require(Shared.Config.WorldConfig)
+	local RankConfig = require(Shared.Config.RankConfig)
+	local world = WorldConfig.getCurrentWorld()
+	local rank = RankConfig.getRankByName(world.requiredRank)
+	if rank and rank.order > 1 then
+		local c = rank.chatTagColor
+		Theme.Accent = c
+		Theme.Background = Theme.Background:Lerp(c, 0.06)
+		Theme.Panel = Theme.Panel:Lerp(c, 0.08)
+		Theme.PanelLight = Theme.PanelLight:Lerp(c, 0.1)
+	end
+end
+
 require(Controllers.HUDController).start()
 require(Controllers.XPPopupController).start()
 require(Controllers.DailyStreakController).start()

@@ -69,6 +69,9 @@ export type PlayerProfile = {
 	spins: { extra: number, lastFree: number }, -- free spin wheel (never sold)
 	equippedSkin: string, -- class skin id (SkinConfig), "" = the player's own avatar
 	skinRank: string, -- the class the Sculptor last dressed you as (arrival transformation)
+	equippedArmor: string, -- duel armour item id ("" = none)
+	duelStats: { [string]: number }, -- Trainer upgrades: agility, health, power, defense levels
+	duelRecord: { wins: number, losses: number, ties: number },
 }
 
 local PlayerDataSchema = {}
@@ -128,6 +131,9 @@ PlayerDataSchema.Default = {
 	},
 	equippedSkin = "",
 	skinRank = "",
+	equippedArmor = "",
+	duelStats = { agility = 0, health = 0, power = 0, defense = 0 },
+	duelRecord = { wins = 0, losses = 0, ties = 0 },
 } :: PlayerProfile
 
 PlayerDataSchema.ProfileStoreName = "PlayerData_v1"

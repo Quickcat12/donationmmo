@@ -90,8 +90,19 @@ local function pushState(player: Player)
 		tokens = profile.tokens,
 		owned = owned,
 		equippedTrail = profile.equippedTrail,
+		equippedArmor = profile.equippedArmor,
 		worldOrder = currentWorldOrder,
 	})
+end
+
+-- The armour a player wears into duels (nil if none / not owned).
+function ItemService.equippedArmor(player: Player): ItemInfo?
+	local profile = PlayerDataService.get(player)
+	local item = profile and profile.equippedArmor ~= "" and ItemConfig.get(profile.equippedArmor) or nil
+	if item and item.kind == "armor" and owns(player, item) then
+		return item
+	end
+	return nil
 end
 
 function ItemService.addTokens(player: Player, amount: number)
@@ -108,6 +119,10 @@ end
 ------------------------------------------------------------------------------------
 
 local function cloneModel(item: ItemInfo): Model?
+	return ItemService.cloneModel(item)
+end
+
+function ItemService.cloneModel(item: ItemInfo): Model?
 	local folder = ServerStorage:FindFirstChild("ItemAssets")
 	local template = folder and item.model and folder:FindFirstChild(item.model)
 	if not template or not template:IsA("Model") then
@@ -392,16 +407,58 @@ local function buildTool(player: Player, item: ItemInfo): Tool
 	tool:SetAttribute("ItemId", item.id)
 	tool.TextureId = "" -- the hotbar shows the name; icons live in our own panel
 
-	if item.kind == "vehicle" or item.effect == "jetpack" then
+	local fists = item.weaponClass == "fists"
+	if item.kind == "vehicle" or item.effect == "jetpack" or fists then
 		tool.RequiresHandle = false
 	else
 		makeHandle(tool, item)
 	end
 
 	if item.kind == "weapon" then
-		-- Blades are modelled pointing up from the grip; hold them forward-up like a sword.
-		tool.Grip = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(-90), 0, 0)
-		CollectionService:AddTag(tool, "DuelWeapon") -- DuelService owns the swing
+		local class = item.weaponClass
+		if class == "pistol" or class == "blaster" then
+			tool.Grip = CFrame.new(0, -0.15, 0.1) -- barrel already points forward (-Z)
+		else
+			-- Blades are modelled pointing up from the grip; hold them forward-up.
+			tool.Grip = CFrame.Angles(math.rad(-90), 0, 0)
+		end
+		if fists then
+			-- A gauntlet welded to each hand while equipped.
+			tool.Equipped:Connect(function()
+				local character = player.Character
+				if not character then
+					return
+				end
+				for _, handName in { "LeftHand", "RightHand", "Left Arm", "Right Arm" } do
+					local hand = character:FindFirstChild(handName)
+					local gauntlet = if hand and hand:IsA("BasePart") then ItemService.cloneModel(item) else nil
+					if hand and gauntlet then
+						gauntlet.Name = "PulseGauntlet"
+						gauntlet:PivotTo((hand :: BasePart).CFrame * CFrame.Angles(math.rad(180), 0, 0) * CFrame.new(0, 0.25, 0))
+						for _, part in gauntlet:GetDescendants() do
+							if part:IsA("BasePart") then
+								local weld = Instance.new("WeldConstraint")
+								weld.Part0 = hand :: BasePart
+								weld.Part1 = part
+								weld.Parent = part
+							end
+						end
+						gauntlet.Parent = character
+					end
+				end
+			end)
+			tool.Unequipped:Connect(function()
+				local character = player.Character
+				if character then
+					for _, child in character:GetChildren() do
+						if child.Name == "PulseGauntlet" then
+							child:Destroy()
+						end
+					end
+				end
+			end)
+		end
+		CollectionService:AddTag(tool, "DuelWeapon") -- CombatService owns the attacks
 		return tool
 	end
 
@@ -504,7 +561,7 @@ local function giveTools(player: Player)
 		end
 	end
 	for _, item in ItemConfig.Items do
-		if item.kind ~= "trail" and owns(player, item) and not held[item.id] then
+		if item.kind ~= "trail" and item.kind ~= "armor" and owns(player, item) and not held[item.id] then
 			buildTool(player, item).Parent = backpack
 		end
 	end
@@ -582,6 +639,8 @@ function ItemService.grant(player: Player, item: ItemInfo)
 	if item.kind == "trail" then
 		profile.equippedTrail = item.id
 		applyTrail(player)
+	elseif item.kind == "armor" then
+		profile.equippedArmor = item.id
 	else
 		giveTools(player)
 	end
@@ -628,6 +687,12 @@ local function onEquipTrail(player: Player, itemId: unknown)
 		profile.equippedTrail = nil
 	elseif type(itemId) == "string" then
 		local item = ItemConfig.get(itemId)
+		if item and item.kind == "armor" and owns(player, item) then
+			-- Armour toggles on/off from the same button.
+			profile.equippedArmor = if profile.equippedArmor == item.id then "" else item.id
+			pushState(player)
+			return
+		end
 		if not item or item.kind ~= "trail" or not owns(player, item) then
 			return
 		end
