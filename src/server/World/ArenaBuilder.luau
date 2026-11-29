@@ -320,9 +320,11 @@ local function buildWarZone(folder: Instance, arena: ArenaGeometry.Arena, theme:
 end
 
 local function buildTrainer(folder: Instance, arena: ArenaGeometry.Arena, theme: Theme, groundY: number)
-	local a = arena.angle - arena.span / 2 - 0.05
-	local p = polar(a, arena.rIn - 10, groundY)
-	local cf = CFrame.lookAt(p, Vector3.new(0, groundY, 0))
+	-- Just outside the arena's west gate, facing the people walking in.
+	local a = arena.angle - arena.span / 2 - 0.1
+	local p = polar(a, arena.rIn + 7, groundY)
+	local gate = polar(arena.angle - arena.span / 2, (arena.rIn + arena.rOut) / 2, groundY)
+	local cf = CFrame.lookAt(p, Vector3.new(gate.X, groundY, gate.Z) + (p - gate).Unit * 30)
 	local rig = NpcBuilder.npc(`Trainer_{arena.id}`, "Arena Trainer", cf, {
 		skin = Color3.fromRGB(200, 170, 140),
 		torso = theme.banner:Lerp(Color3.new(0.1, 0.1, 0.1), 0.4),

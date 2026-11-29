@@ -81,14 +81,14 @@ end
 -- Arena card
 ------------------------------------------------------------------------------------
 
-local lastListKey = ""
+local lastListKey = "-"
 
 local function refreshArenaCard()
 	local me = rootPos(player)
 	local arena = me and ArenaGeometry.find(me, 6)
 	if not arena or currentMatch then
 		arenaCard.Visible = false
-		lastListKey = ""
+		lastListKey = "-"
 		return
 	end
 	arenaCard.Visible = true
@@ -424,7 +424,7 @@ function DuelController.start()
 	Net.get(RemoteNames.Events.DuelState).OnClientEvent:Connect(function(payload: { [string]: any })
 		if payload.type == "arenas" then
 			busy = payload.busy or {}
-			lastListKey = ""
+			lastListKey = "-"
 		elseif payload.type == "invite" then
 			showInvite(payload.from, payload.arenaName, payload.expires)
 		elseif payload.type == "match" then

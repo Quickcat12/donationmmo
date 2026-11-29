@@ -204,6 +204,26 @@ function ObbyFxController.start()
 	local lastPlatform: BasePart? = nil
 	local lastPlatformCf: CFrame? = nil
 
+	-- Up on the sky courses the island's atmosphere haze washes everything out; thin it
+	-- locally while you're up there.
+	local Lighting = game:GetService("Lighting")
+	local savedAtmosphere: { density: number, haze: number }? = nil
+	local function setSkyClear(clear: boolean)
+		local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+		if not atmosphere then
+			return
+		end
+		if clear and not savedAtmosphere then
+			savedAtmosphere = { density = atmosphere.Density, haze = atmosphere.Haze }
+			atmosphere.Density = 0.12
+			atmosphere.Haze = 0
+		elseif not clear and savedAtmosphere then
+			atmosphere.Density = savedAtmosphere.density
+			atmosphere.Haze = savedAtmosphere.haze
+			savedAtmosphere = nil
+		end
+	end
+
 	local gravityForce: VectorForce? = nil
 	RunService.Heartbeat:Connect(function(dt)
 		-- Obby motion first, so the carry below sees this frame's platform positions.
@@ -226,6 +246,8 @@ function ObbyFxController.start()
 			lastPlatform = nil
 			return
 		end
+
+		setSkyClear(root.Position.Y > 500)
 
 		-- Low-gravity zones: an upward force on the whole character.
 		local gravityScale: number? = nil

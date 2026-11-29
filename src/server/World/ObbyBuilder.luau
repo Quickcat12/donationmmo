@@ -76,6 +76,23 @@ end
 
 -- A platform whose top surface is at cf.Y, starting at cf and running `depth` forward.
 local function pad(ctx: Ctx, cf: CFrame, width: number, depth: number, color: Color3?, material: Enum.Material?): (Part, CFrame)
+	-- Neon edge strips on the front and back of every pad: readable landing targets.
+	if width >= 2 and depth >= 2 then
+		for _, z in { -0.15, -depth + 0.15 } do
+			local strip = part({
+				Name = "EdgeGlow",
+				Size = Vector3.new(width, 0.12, 0.3),
+				CFrame = cf * CFrame.new(0, 0.06, z),
+				Material = Enum.Material.Neon,
+				Color = ctx.palette.accent,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Parent = ctx.folder,
+			})
+			strip.CastShadow = false
+		end
+	end
 	local p = part({
 		Name = "Pad",
 		Size = Vector3.new(width, 1.2, depth),
@@ -574,7 +591,21 @@ function ObbyBuilder.xpFor(course: Course, worldOrder: number): number
 	return math.floor(course.xp * (1 + 0.35 * (worldOrder - 1)) / 10 + 0.5) * 10
 end
 
-local function buildCourse(root: Instance, course: Course, index: number, worldOrder: number, palette: { base: Color3, alt: Color3, accent: Color3, material: Enum.Material }, day: number)
+-- Each course has its own bold look (on top of the island's accent colour).
+local COURSE_LOOKS = {
+	{ base = Color3.fromRGB(235, 245, 250), alt = Color3.fromRGB(120, 220, 235), accent = Color3.fromRGB(80, 255, 220), material = Enum.Material.SmoothPlastic },
+	{ base = Color3.fromRGB(60, 62, 72), alt = Color3.fromRGB(255, 170, 60), accent = Color3.fromRGB(255, 200, 80), material = Enum.Material.DiamondPlate },
+	{ base = Color3.fromRGB(30, 28, 36), alt = Color3.fromRGB(200, 40, 70), accent = Color3.fromRGB(255, 60, 110), material = Enum.Material.Basalt },
+}
+
+local function buildCourse(root: Instance, course: Course, index: number, worldOrder: number, islandPalette: { base: Color3, alt: Color3, accent: Color3, material: Enum.Material }, day: number)
+	local look = COURSE_LOOKS[index + 1] or COURSE_LOOKS[1]
+	local palette = {
+		base = look.base,
+		alt = look.alt:Lerp(islandPalette.accent, 0.25),
+		accent = look.accent,
+		material = look.material,
+	}
 	local folder = Instance.new("Folder")
 	folder.Name = `Obby_{course.id}`
 	folder.Parent = root
@@ -616,8 +647,8 @@ local function buildCourse(root: Instance, course: Course, index: number, worldO
 		-- three courses never wander into each other.
 		if rng:NextNumber() < 0.3 then
 			cf = cf * CFrame.Angles(0, math.rad(rng:NextNumber(-25, 25)), 0)
-			local look = cf.LookVector
-			local heading = math.deg(math.atan2(look.X, look.Z))
+			local facing = cf.LookVector
+			local heading = math.deg(math.atan2(facing.X, facing.Z))
 			if math.abs(heading) > 30 then
 				cf = CFrame.new(cf.Position) * CFrame.Angles(0, math.rad(180 + math.clamp(heading, -30, 30)), 0)
 				cf = CFrame.lookAt(cf.Position, cf.Position + Vector3.new(math.sin(math.rad(math.clamp(heading, -30, 30))), 0, math.cos(math.rad(math.clamp(heading, -30, 30)))))

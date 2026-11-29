@@ -108,6 +108,10 @@ local function buildSkyport(parent: Instance, style: any)
 	folder.Parent = parent
 	local palette = style.palette
 	local accent = palette.accent :: Color3
+	-- Clear any terrain (grassy rises, beach) above the pad and walkway so they sit flush.
+	local terrain = workspace.Terrain
+	terrain:FillBlock(CFrame.new(PAD_CENTER + Vector3.new(0, 12, 0)), PAD_SIZE + Vector3.new(4, 12, 4), Enum.Material.Air)
+	terrain:FillBlock(CFrame.new(21, PAD_Y + 12, 206), Vector3.new(32, 24, 14), Enum.Material.Air)
 	part({ Name = "Pad", Size = PAD_SIZE, CFrame = CFrame.new(PAD_CENTER - Vector3.new(0, PAD_SIZE.Y / 2, 0)), Material = Enum.Material.Concrete, Color = (palette.stoneLight or palette.stone) :: Color3, Parent = folder })
 	part({ Name = "PadTrim", Size = PAD_SIZE + Vector3.new(1.2, -11.6, 1.2), CFrame = CFrame.new(PAD_CENTER - Vector3.new(0, 0.3, 0)), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 62, 70), Parent = folder })
 	-- Landing ring and centre sigil under the ship.
