@@ -571,7 +571,7 @@ end
 local function sign(parent: Instance, cf: CFrame, text: string, color: Color3)
 	local anchor = part({ Name = "Sign", Size = Vector3.new(1, 1, 1), CFrame = cf, Transparency = 1, CanCollide = false, CanQuery = false, Parent = parent })
 	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromScale(16, 4)
+	board.Size = UDim2.fromScale(11, 2.8)
 	board.MaxDistance = 200
 	board.LightInfluence = 0
 	board.Parent = anchor
@@ -591,7 +591,7 @@ end
 local function recordBoard(parent: Instance, cf: CFrame, courseId: string)
 	local anchor = part({ Name = "RecordBoard", Size = Vector3.new(1, 1, 1), CFrame = cf, Transparency = 1, CanCollide = false, CanQuery = false, Parent = parent })
 	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromScale(12, 1.8)
+	board.Size = UDim2.fromScale(8, 1.2)
 	board.MaxDistance = 120
 	board.LightInfluence = 0
 	board.Parent = anchor
@@ -648,8 +648,8 @@ local function buildCourse(root: Instance, course: Course, index: number, worldO
 	course.floorY = ObbyBuilder.COURSE_Y
 
 	local _, cf = pad(ctx, origin * CFrame.new(0, 0, 8), 16, 16, palette.alt)
-	sign(folder, origin * CFrame.new(0, 10, 0), `<b>{course.name}</b>\n<font size="16">{({ "Easy", "Medium", "Hard" })[course.difficulty]} · +{ObbyBuilder.xpFor(course, worldOrder)} XP · new layout daily</font>`, palette.accent:Lerp(Color3.new(1, 1, 1), 0.4))
-	recordBoard(folder, origin * CFrame.new(0, 5.5, 0), course.id)
+	sign(folder, origin * CFrame.new(0, 16, 6), `<b>{course.name}</b>\n<font size="16">{({ "Easy", "Medium", "Hard" })[course.difficulty]} · +{ObbyBuilder.xpFor(course, worldOrder)} XP · new layout daily</font>`, palette.accent:Lerp(Color3.new(1, 1, 1), 0.4))
+	recordBoard(folder, origin * CFrame.new(-7, 3.5, 2), course.id)
 	local eligible = {}
 	for _, s in SECTIONS do
 		if s.minDifficulty <= course.difficulty then

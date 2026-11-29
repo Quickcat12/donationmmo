@@ -20,6 +20,14 @@ local NpcBuilder = require(script.Parent.NpcBuilder)
 
 local ArenaBuilder = {}
 
+-- Ground height lookup (IslandBuilder.surfaceHeight), set in build().
+local heightAt: (number, number) -> number = function()
+	return 5
+end
+local function ground(x: number, z: number, fallback: number): number
+	return math.max(fallback, heightAt(x, z))
+end
+
 type Theme = {
 	stone: Color3,
 	stoneMaterial: Enum.Material,
@@ -196,8 +204,11 @@ local function gateArch(folder: Instance, arena: ArenaGeometry.Arena, theme: The
 	local radial = Vector3.new(math.cos(a), 0, math.sin(a))
 	for _, off in { -20, 20 } do
 		local p = center + radial * off
-		part({ Name = "GatePillar", Size = Vector3.new(4, 22, 4), CFrame = CFrame.new(p + Vector3.new(0, 11, 0)), Material = theme.stoneMaterial, Color = theme.stone, Parent = folder })
-		part({ Name = "GateCap", Size = Vector3.new(5, 1.5, 5), CFrame = CFrame.new(p + Vector3.new(0, 22.5, 0)), Material = theme.accentMaterial, Color = theme.accent, Parent = folder })
+		-- Pillars reach down to the real ground (hillsides) and up to the lintel.
+		local bottom = math.min(heightAt(p.X, p.Z), groundY) - 2
+		local top = groundY + 22
+		part({ Name = "GatePillar", Size = Vector3.new(4, top - bottom, 4), CFrame = CFrame.new(p.X, (top + bottom) / 2, p.Z), Material = theme.stoneMaterial, Color = theme.stone, Parent = folder })
+		part({ Name = "GateCap", Size = Vector3.new(5, 1.5, 5), CFrame = CFrame.new(p.X, groundY + 22.5, p.Z), Material = theme.accentMaterial, Color = theme.accent, Parent = folder })
 	end
 	local lintel = part({
 		Name = "GateLintel",
@@ -322,7 +333,9 @@ end
 -- "Arena Champions": a stone tablet by the east gate; DuelService fills it in.
 local function championBoard(folder: Instance, arena: ArenaGeometry.Arena, theme: Theme, groundY: number)
 	local a = arena.angle + arena.span / 2 + 0.1
-	local p = polar(a, arena.rIn + 8, groundY)
+	local p0 = polar(a, arena.rIn + 8, groundY)
+	groundY = ground(p0.X, p0.Z, groundY)
+	local p = Vector3.new(p0.X, groundY, p0.Z)
 	local gate = polar(arena.angle + arena.span / 2, (arena.rIn + arena.rOut) / 2, groundY)
 	local face = Vector3.new(gate.X, groundY, gate.Z) + (p - gate).Unit * 30
 	local tablet = part({
@@ -356,9 +369,10 @@ end
 local function buildTrainer(folder: Instance, arena: ArenaGeometry.Arena, theme: Theme, groundY: number)
 	-- Just outside the arena's west gate, facing the people walking in.
 	local a = arena.angle - arena.span / 2 - 0.1
-	local p = polar(a, arena.rIn + 7, groundY)
+	local p0 = polar(a, arena.rIn + 7, groundY)
+	local p = Vector3.new(p0.X, ground(p0.X, p0.Z, groundY), p0.Z)
 	local gate = polar(arena.angle - arena.span / 2, (arena.rIn + arena.rOut) / 2, groundY)
-	local cf = CFrame.lookAt(p, Vector3.new(gate.X, groundY, gate.Z) + (p - gate).Unit * 30)
+	local cf = CFrame.lookAt(p, Vector3.new(gate.X, p.Y, gate.Z) + (Vector3.new(p.X, gate.Y, p.Z) - gate).Unit * 30)
 	local rig = NpcBuilder.npc(`Trainer_{arena.id}`, "Arena Trainer", cf, {
 		skin = Color3.fromRGB(200, 170, 140),
 		torso = theme.banner:Lerp(Color3.new(0.1, 0.1, 0.1), 0.4),
@@ -370,7 +384,8 @@ local function buildTrainer(folder: Instance, arena: ArenaGeometry.Arena, theme:
 	NpcBuilder.prompt(rig, "Train", "Arena Trainer", "TrainerPrompt")
 	-- Practice yard: straw dummies that take hits any time (equip a weapon and swing).
 	for k = 1, 3 do
-		local spot = cf * CFrame.new(-4 - k * 6, 0, -5)
+		local s0 = cf * CFrame.new(-4 - k * 6, 0, -5)
+		local spot = CFrame.new(s0.X, ground(s0.X, s0.Z, groundY), s0.Z) * s0.Rotation
 		local dummy = NpcBuilder.npc(`TrainingDummy{k}`, "Training Dummy", spot, {
 			skin = Color3.fromRGB(205, 175, 110),
 			torso = Color3.fromRGB(170, 140, 90),
@@ -395,7 +410,10 @@ local function buildTrainer(folder: Instance, arena: ArenaGeometry.Arena, theme:
 	end
 end
 
-function ArenaBuilder.build(root: Instance, worldOrder: number, groundY: number)
+function ArenaBuilder.build(root: Instance, worldOrder: number, groundY: number, surfaceHeight: ((number, number) -> number)?)
+	if surfaceHeight then
+		heightAt = surfaceHeight
+	end
 	local theme = THEMES[worldOrder] or THEMES[1]
 	local all = Instance.new("Folder")
 	all.Name = "DuelArenas"

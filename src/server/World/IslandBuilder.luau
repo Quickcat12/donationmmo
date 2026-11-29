@@ -1744,7 +1744,7 @@ function IslandBuilder.build(root: Instance, style: Style?, world: { id: string,
 	buildLandmarks(root)
 	buildFeatures(root)
 	buildServerBoard(root)
-	ArenaBuilder.build(root, worldOrder, GROUND_Y)
+	ArenaBuilder.build(root, worldOrder, GROUND_Y, surfaceHeight)
 	if world then
 		SkyLadder.build(root, world :: any, Vector3.new(0, GROUND_Y, -78))
 	end
