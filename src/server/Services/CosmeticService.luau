@@ -145,6 +145,10 @@ local function onRankChanged(player: Player, _oldRank: RankInfo, newRank: RankIn
 
 	-- Promotions are public. Every Gray in the server seeing "X was promoted to Green"
 	-- makes the next color feel one step away, which is the aspiration the ladder needs.
+	-- (Admin demotions also land here; those stay quiet.)
+	if newRank.order <= _oldRank.order then
+		return
+	end
 	Net.get(RemoteNames.Events.RankPromotionAnnouncement):FireAllClients({
 		userId = player.UserId,
 		name = player.Name,
@@ -162,6 +166,18 @@ function CosmeticService.grantTitle(player: Player, title: string)
 		return
 	end
 	table.insert(profile.cosmetics.ownedTitles, title)
+	pushCosmetics(player, profile)
+end
+
+-- Equips an owned title (used by the admin panel after granting one).
+function CosmeticService.equipTitle(player: Player, title: string)
+	local profile = PlayerDataService.get(player)
+	if not profile or not table.find(profile.cosmetics.ownedTitles, title) then
+		return
+	end
+	profile.cosmetics.equippedTitle = title
+	applyAttributes(player, profile)
+	CosmeticService.refreshOverhead(player)
 	pushCosmetics(player, profile)
 end
 

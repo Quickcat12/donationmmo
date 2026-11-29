@@ -12,7 +12,13 @@ type PlayerProfile = PlayerDataSchema.PlayerProfile
 
 local PlayerDataService = {}
 
-local ProfileStore = ProfileService.GetProfileStore(PlayerDataSchema.ProfileStoreName, PlayerDataSchema.Default)
+-- Studio play-tests use their own store: test edits (admin XP, resets) never touch real
+-- players' saves, and a Studio session can't fight a live server over the same profile.
+local storeName = PlayerDataSchema.ProfileStoreName
+if game:GetService("RunService"):IsStudio() then
+	storeName ..= "_Studio"
+end
+local ProfileStore = ProfileService.GetProfileStore(storeName, PlayerDataSchema.Default)
 
 local profiles: { [Player]: any } = {}
 

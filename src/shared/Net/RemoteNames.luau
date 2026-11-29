@@ -32,6 +32,8 @@ export type RemoteName =
 	| "DiscoveryFound"
 	| "DiscoveriesUpdated"
 	| "SessionRewardTick"
+	| "AdminCommand"
+	| "AdminResult"
 
 local RemoteNames = {
 	Events = {
@@ -62,6 +64,8 @@ local RemoteNames = {
 		DailyStreakUpdated = "DailyStreakUpdated", -- server -> client, login streak state (+ reward when just claimed)
 		DiscoveryFound = "DiscoveryFound", -- server -> client, player found a landmark for the first time
 		DiscoveriesUpdated = "DiscoveriesUpdated", -- server -> client, full set of found landmark ids (on join)
+		AdminCommand = "AdminCommand", -- client -> server, an admin panel action (server re-checks group rank every time)
+		AdminResult = "AdminResult", -- server -> client, success/failure text for the admin panel
 		SessionRewardTick = "SessionRewardTick", -- server -> client, next playtime payout timing + whether the player is on booth duty
 		DiscoverGamepassesResult = "DiscoverGamepassesResult", -- server -> client, the discovered list (or an error reason)
 	} :: { [string]: string },

@@ -15,6 +15,7 @@ local RemoteNames = require(Shared.Net.RemoteNames)
 
 local XPService = require(script.Parent.XPService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local AdminService = require(script.Parent.AdminService)
 local QuestService = require(script.Parent.QuestService)
 
 local WorldService = {}
@@ -76,7 +77,8 @@ local function enforceGate(player: Player)
 		return
 	end
 	local level = XPService.getLevel(player) or 1
-	if WorldConfig.canEnter(world, level) then
+	-- Staff may visit any world to moderate it.
+	if WorldConfig.canEnter(world, level) or AdminService.isAdmin(player) then
 		return
 	end
 	Net.get(RemoteNames.Events.WorldTravelDenied):FireClient(

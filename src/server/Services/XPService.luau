@@ -160,6 +160,40 @@ function XPService.grantXp(player: Player, amount: number, source: string)
 	end
 end
 
+-- Admin-only: sets a player's XP to an exact value (no multipliers), firing the same
+-- updates and rank-change signals as a normal grant, including demotions.
+function XPService.setXp(player: Player, xp: number, source: string)
+	local profile = PlayerDataService.get(player)
+	if not profile then
+		return
+	end
+	local oldRank = RankConfig.getRankForXp(profile.xp)
+	profile.xp = math.max(0, math.floor(xp))
+	local newRank = RankConfig.getRankForXp(profile.xp)
+	local newLevel = RankConfig.getLevelForXp(profile.xp)
+	updateLeaderstats(player, newRank, newLevel)
+	Net.get(RemoteNames.Events.XpChanged):FireClient(player, {
+		xp = profile.xp,
+		level = newLevel,
+		rank = newRank.name,
+		progress = RankConfig.getRankProgress(profile.xp),
+		gained = 0,
+		source = source,
+		xpToNext = RankConfig.getXpToNextRank(profile.xp),
+		donationMultiplier = XPService.getMultiplierFor(player, "donation_sent"),
+	})
+	if newRank.order ~= oldRank.order then
+		XPService.RankChanged:Fire(player, oldRank, newRank)
+		if newRank.order > oldRank.order then
+			Net.get(RemoteNames.Events.RankUp):FireClient(player, {
+				oldRank = oldRank.name,
+				newRank = newRank.name,
+				title = newRank.title,
+			})
+		end
+	end
+end
+
 function XPService.getRank(player: Player): RankInfo?
 	local profile = PlayerDataService.get(player)
 	if not profile then

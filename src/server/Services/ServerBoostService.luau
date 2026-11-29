@@ -68,6 +68,11 @@ local function onRequestBuyServerBoost(player: Player)
 	MarketplaceService:PromptProductPurchase(player, ServerBoostConfig.ProductId)
 end
 
+-- Admin-only: start a blessing without a purchase (events, giveaways).
+function ServerBoostService.adminActivate(byName: string)
+	activateBoost(byName)
+end
+
 function ServerBoostService.start()
 	Net.get(RemoteNames.Events.RequestBuyServerBoost).OnServerEvent:Connect(onRequestBuyServerBoost)
 end

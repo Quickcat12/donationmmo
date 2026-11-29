@@ -143,6 +143,21 @@ function RankConfig.getXpToNextRank(xp: number): number?
 	return math.max(0, nextRank.xpToReach - xp)
 end
 
+-- Inverse of getLevelForXp: the minimum XP that puts a player at `level`. Used by the
+-- admin panel's "set level".
+function RankConfig.getXpForLevel(level: number): number
+	local target = math.max(1, math.floor(level))
+	local rankIndex = math.min((target - 1) // RankConfig.LevelsPerRank + 1, #RankConfig.Ranks)
+	local rank = RankConfig.Ranks[rankIndex]
+	local baseLevel = (rank.order - 1) * RankConfig.LevelsPerRank + 1
+	local nextRank = RankConfig.getNextRank(rank)
+	if not nextRank then
+		return rank.xpToReach + (target - baseLevel) * RankConfig.PostCapXpPerLevel
+	end
+	local span = nextRank.xpToReach - rank.xpToReach
+	return rank.xpToReach + math.ceil((target - baseLevel) / RankConfig.LevelsPerRank * span)
+end
+
 -- Absolute level number (1-based, across all ranks) for a given XP total.
 function RankConfig.getLevelForXp(xp: number): number
 	local current = RankConfig.getRankForXp(xp)
