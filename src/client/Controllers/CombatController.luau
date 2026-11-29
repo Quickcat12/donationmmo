@@ -611,7 +611,9 @@ function CombatController.start()
 
 	-- Landing resets air jumps; locked-on characters keep facing their opponent; the
 	-- camera frames both fighters.
-	RunService.RenderStepped:Connect(function()
+	-- Bound just after Roblox's camera update, or the default camera would overwrite
+	-- the lock-on framing every frame.
+	RunService:BindToRenderStep("DuelLockOn", Enum.RenderPriority.Camera.Value + 1, function()
 		local hum = humanoid()
 		if hum and hum.FloorMaterial ~= Enum.Material.Air then
 			jumpsUsed = 0
