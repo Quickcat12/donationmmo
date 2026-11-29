@@ -38,7 +38,7 @@ except ImportError:
     print("Missing dependency. Run: pip install rblxopencloud", file=sys.stderr)
     sys.exit(1)
 
-from products import SERVER_BOOST_PRODUCT, VIP_GAMEPASS, XP_SHOP_PRODUCTS
+from products import ITEM_GAMEPASSES, SERVER_BOOST_PRODUCT, VIP_GAMEPASS, XP_SHOP_PRODUCTS
 
 SCRIPT_DIR = os.path.dirname(__file__)
 ICONS_DIR = os.path.join(SCRIPT_DIR, "icons")
@@ -97,6 +97,23 @@ def patch_server_boost_config(product_id: int):
     print(f"Patched {SERVER_BOOST_CONFIG_PATH}")
 
 
+ITEM_CONFIG_PATH = os.path.join(REPO_ROOT, "src", "shared", "Config", "ItemConfig.luau")
+
+
+def patch_item_config(item_to_pass_id: dict):
+    """Writes each item Game Pass id into its ItemConfig entry (matched by `id = "..."`)."""
+    with open(ITEM_CONFIG_PATH, "r", encoding="utf-8") as f:
+        content = f.read()
+    for item_id, pass_id in item_to_pass_id.items():
+        pattern = r'(id = "' + re.escape(item_id) + r'",.*?gamepassId = )\d+'
+        content, count = re.subn(pattern, lambda m: m.group(1) + str(pass_id), content, count=1, flags=re.S)
+        if count == 0:
+            print(f"  WARNING: could not find gamepassId for \"{item_id}\" in {ITEM_CONFIG_PATH} - patch it by hand.")
+    with open(ITEM_CONFIG_PATH, "w", encoding="utf-8") as f:
+        f.write(content)
+    print(f"Patched item Game Pass ids into {ITEM_CONFIG_PATH}")
+
+
 def main():
     api_key = os.environ.get("ROBLOX_API_KEY")
     universe_id = os.environ.get("ROBLOX_UNIVERSE_ID")
@@ -118,6 +135,8 @@ def main():
         print(f"  - Developer Product \"{item['name']}\": {item['price_in_robux']} R$ -> {item['xp_amount']} XP")
     print(f"  - Game Pass \"{VIP_GAMEPASS['name']}\": {VIP_GAMEPASS['price_in_robux']} R$ -> +{int((VIP_GAMEPASS['xp_multiplier'] - 1) * 100)}% XP forever")
     print(f"  - Developer Product \"{SERVER_BOOST_PRODUCT['name']}\": {SERVER_BOOST_PRODUCT['price_in_robux']} R$ -> {SERVER_BOOST_PRODUCT['xp_multiplier']}x XP server-wide for {SERVER_BOOST_PRODUCT['duration_seconds'] // 60} min")
+    for item in ITEM_GAMEPASSES:
+        print(f"  - Game Pass \"{item['name']}\": {item['price_in_robux']} R$ (lobby item)")
     print("Any item whose name already exists on this experience will be skipped, not duplicated.")
     print()
 
@@ -178,8 +197,26 @@ def main():
         boost_id = boost_product.id
         print(f"Created \"{SERVER_BOOST_PRODUCT['name']}\" -> id {boost_id}")
 
+    item_pass_ids = {}
+    for item in ITEM_GAMEPASSES:
+        if item["name"] in existing_passes:
+            item_pass_ids[item["item_id"]] = existing_passes[item["name"]]
+            print(f"Already exists: \"{item['name']}\" (id {existing_passes[item['name']]}) - skipping creation.")
+            continue
+        icon_path = os.path.join(ICONS_DIR, f"{item['key']}.png")
+        with open(icon_path, "rb") as icon_file:
+            gamepass = experience.create_game_pass(
+                name=item["name"],
+                description=item["description"],
+                price_in_robux=item["price_in_robux"],
+                icon_file=icon_file,
+            )
+        item_pass_ids[item["item_id"]] = gamepass.id
+        print(f"Created \"{item['name']}\" -> id {gamepass.id}")
+
     print()
     patch_xp_shop_config(xp_shop_ids)
+    patch_item_config(item_pass_ids)
     patch_vip_config(vip_id)
     patch_server_boost_config(boost_id)
 

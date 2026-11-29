@@ -1,0 +1,312 @@
+--!strict
+-- The Items panel (dock "Shop" button): Token shop, Gamepass store, and owned items,
+-- plus the Token counter beside the HUD bar and the rider pose for seated vehicles.
+--
+-- Locked world items stay visible ("Sold in Gold Quarter") on purpose: seeing the
+-- Crystal Hoverboard you can't buy yet is a reason to climb.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ItemConfig = require(Shared.Config.ItemConfig)
+local WorldConfig = require(Shared.Config.WorldConfig)
+local Net = require(Shared.Net.Net)
+local RemoteNames = require(Shared.Net.RemoteNames)
+local UICreate = require(Shared.Util.UICreate)
+local Theme = require(Shared.Util.Theme)
+
+local Dock = require(script.Parent.Parent.Dock)
+
+local player = Players.LocalPlayer
+
+type ItemInfo = ItemConfig.ItemInfo
+type State = { tokens: number, owned: { string }, equippedTrail: string?, worldOrder: number }
+
+local ItemsController = {}
+
+local TOKEN_COLOR = Color3.fromRGB(255, 205, 70)
+
+local state: State = { tokens = 0, owned = {}, equippedTrail = nil, worldOrder = 1 }
+local currentTab = "shop"
+local list: ScrollingFrame
+local tabButtons: { [string]: TextButton } = {}
+local tokenLabel: TextLabel
+local panelTokens: TextLabel
+
+local function formatNumber(n: number): string
+	local s = tostring(math.floor(n))
+	return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
+
+local function isOwned(id: string): boolean
+	return table.find(state.owned, id) ~= nil
+end
+
+local function itemCard(item: ItemInfo, order: number)
+	local owned = isOwned(item.id)
+	local locked = item.source == "shop" and (item.minWorld or 1) > state.worldOrder
+	local card = UICreate("Frame", {
+		Size = UDim2.new(1, 0, 0, 78),
+		LayoutOrder = order,
+		BackgroundColor3 = Theme.PanelLight,
+		Parent = list,
+	}, {
+		UICreate("UICorner", { CornerRadius = UDim.new(0, 10) }),
+		UICreate("UIStroke", { Color = item.accent, Transparency = locked and 0.85 or 0.5, Thickness = 1.5 }),
+		UICreate("TextLabel", {
+			Position = UDim2.fromOffset(8, 8),
+			Size = UDim2.fromOffset(62, 62),
+			BackgroundColor3 = Theme.Background,
+			Text = item.icon,
+			TextSize = 34,
+			Font = Theme.Font,
+			TextTransparency = locked and 0.5 or 0,
+		}, { UICreate("UICorner", { CornerRadius = UDim.new(0, 10) }) }),
+		UICreate("TextLabel", {
+			Position = UDim2.fromOffset(80, 8),
+			Size = UDim2.new(1, -190, 0, 20),
+			BackgroundTransparency = 1,
+			Text = item.name,
+			Font = Theme.Font,
+			TextSize = 15,
+			TextColor3 = locked and Theme.TextSecondary or item.accent,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}),
+		UICreate("TextLabel", {
+			Position = UDim2.fromOffset(80, 30),
+			Size = UDim2.new(1, -190, 0, 40),
+			BackgroundTransparency = 1,
+			Text = item.description,
+			TextWrapped = true,
+			Font = Theme.FontRegular,
+			TextSize = 12,
+			TextColor3 = Theme.TextSecondary,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		}),
+	})
+
+	local label: string
+	local color: Color3
+	local action: (() -> ())? = nil
+	if owned and item.kind == "trail" then
+		local equipped = state.equippedTrail == item.id
+		label = equipped and "Equipped" or "Equip"
+		color = equipped and Theme.Success or Theme.Accent
+		action = function()
+			Net.get(RemoteNames.Events.RequestEquipTrail):FireServer(equipped and "" or item.id)
+		end
+	elseif owned then
+		label = "In hotbar"
+		color = Theme.Background
+	elseif locked then
+		local world = WorldConfig.Worlds[item.minWorld or 1]
+		label = `🔒 {world and world.displayName or "Higher world"}`
+		color = Theme.Background
+	elseif item.source == "gamepass" then
+		label = `R$ {item.price}`
+		color = Color3.fromRGB(90, 220, 120)
+		action = function()
+			Net.get(RemoteNames.Events.RequestBuyItem):FireServer(item.id)
+		end
+	else
+		label = `💰 {formatNumber(item.price)}`
+		local affordable = state.tokens >= item.price
+		color = affordable and TOKEN_COLOR or Theme.Background
+		action = function()
+			Net.get(RemoteNames.Events.RequestBuyItem):FireServer(item.id)
+		end
+	end
+
+	local button = UICreate("TextButton", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(100, 40),
+		BackgroundColor3 = color,
+		Text = label,
+		TextScaled = true,
+		Font = Theme.Font,
+		TextColor3 = if color == Theme.Background then Theme.TextSecondary else Theme.Background,
+		AutoButtonColor = action ~= nil,
+		Parent = card,
+	}, {
+		UICreate("UICorner", { CornerRadius = UDim.new(0, 8) }),
+		UICreate("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
+	}) :: TextButton
+	if action then
+		button.Activated:Connect(action)
+	end
+end
+
+local function render()
+	for _, child in list:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local order = 0
+	for _, item in ItemConfig.Items do
+		local show = (currentTab == "shop" and item.source == "shop")
+			or (currentTab == "gamepass" and item.source == "gamepass")
+			or (currentTab == "owned" and isOwned(item.id))
+		if show then
+			order += 1
+			-- Shop: buyable here first, locked world stock after (in climb order).
+			local sortKey = if item.source == "shop" then (item.minWorld or 1) * 100 + order else order
+			itemCard(item, sortKey)
+		end
+	end
+	for id, b in tabButtons do
+		b.BackgroundColor3 = id == currentTab and Theme.Accent or Theme.Background
+		b.TextColor3 = id == currentTab and Theme.Background or Theme.TextSecondary
+	end
+	panelTokens.Text = `💰 {formatNumber(state.tokens)} Tokens`
+	tokenLabel.Text = `💰 {formatNumber(state.tokens)}`
+end
+
+local function build()
+	local playerGui = player:WaitForChild("PlayerGui")
+	local hud = playerGui:WaitForChild("HUD") :: ScreenGui
+
+	-- Token counter just right of the HUD bar (inside its frame so it scales with it).
+	local bar = hud:WaitForChild("XPBarContainer")
+	tokenLabel = UICreate("TextLabel", {
+		Name = "TokenChip",
+		Position = UDim2.new(1, 8, 0, 0),
+		Size = UDim2.fromOffset(96, 60),
+		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 0.08,
+		Text = "💰 0",
+		Font = Theme.Font,
+		TextSize = 16,
+		TextColor3 = TOKEN_COLOR,
+		Parent = bar,
+	}, {
+		UICreate("UICorner", { CornerRadius = UDim.new(0, 12) }),
+		UICreate("UIStroke", { Color = TOKEN_COLOR, Transparency = 0.55, Thickness = 1.5 }),
+	}) :: TextLabel
+
+	local panel = UICreate("Frame", {
+		Name = "ItemsPanel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 18),
+		Size = UDim2.fromOffset(420, 500),
+		BackgroundColor3 = Theme.Panel,
+		Visible = false,
+		Parent = hud,
+	}, {
+		UICreate("UICorner", { CornerRadius = UDim.new(0, 12) }),
+		UICreate("TextLabel", {
+			Size = UDim2.new(1, -20, 0, 30),
+			Position = UDim2.fromOffset(10, 8),
+			BackgroundTransparency = 1,
+			Text = "🛒 Item Shop",
+			Font = Theme.Font,
+			TextSize = 20,
+			TextColor3 = Theme.TextPrimary,
+		}),
+	}) :: Frame
+
+	panelTokens = UICreate("TextLabel", {
+		Position = UDim2.fromOffset(12, 38),
+		Size = UDim2.new(1, -24, 0, 18),
+		BackgroundTransparency = 1,
+		Text = "",
+		Font = Theme.Font,
+		TextSize = 14,
+		TextColor3 = TOKEN_COLOR,
+		Parent = panel,
+	}) :: TextLabel
+
+	local tabs = UICreate("Frame", {
+		Position = UDim2.fromOffset(12, 62),
+		Size = UDim2.new(1, -24, 0, 34),
+		BackgroundTransparency = 1,
+		Parent = panel,
+	}, {
+		UICreate("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	for i, spec in { { "shop", "💰 Shop" }, { "gamepass", "💎 Gamepasses" }, { "owned", "🎒 My Items" } } do
+		local b = UICreate("TextButton", {
+			Size = UDim2.new(1 / 3, -4, 1, 0),
+			LayoutOrder = i,
+			Text = spec[2],
+			Font = Theme.Font,
+			TextSize = 13,
+			Parent = tabs,
+		}, { UICreate("UICorner", { CornerRadius = UDim.new(0, 8) }) }) :: TextButton
+		b.Activated:Connect(function()
+			currentTab = spec[1]
+			render()
+		end)
+		tabButtons[spec[1]] = b
+	end
+
+	list = UICreate("ScrollingFrame", {
+		Position = UDim2.fromOffset(12, 104),
+		Size = UDim2.new(1, -24, 1, -116),
+		BackgroundTransparency = 1,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 6,
+		Parent = panel,
+	}, {
+		UICreate("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	}) :: ScrollingFrame
+
+	Dock.addButton({
+		id = "Items",
+		icon = "🛒",
+		label = "Shop",
+		order = 0,
+		accent = TOKEN_COLOR,
+		panel = panel,
+	})
+	render()
+end
+
+-- Seated rides (Hoverbike): loop the character's own sit animation while mounted.
+local function watchPose(character: Model)
+	local track: AnimationTrack? = nil
+	local function refresh()
+		local pose = character:GetAttribute("MountPose")
+		if pose == "sit" and not track then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+			local animate = character:FindFirstChild("Animate")
+			local sit = animate and animate:FindFirstChild("sit")
+			local anim = sit and sit:FindFirstChildOfClass("Animation")
+			if animator and anim then
+				local t = animator:LoadAnimation(anim)
+				t.Priority = Enum.AnimationPriority.Action
+				t.Looped = true
+				t:Play(0.15)
+				track = t
+			end
+		elseif pose ~= "sit" and track then
+			track:Stop(0.15)
+			track = nil
+		end
+	end
+	character:GetAttributeChangedSignal("MountPose"):Connect(refresh)
+	refresh()
+end
+
+function ItemsController.start()
+	build()
+	Net.get(RemoteNames.Events.ItemsUpdated).OnClientEvent:Connect(function(payload: State)
+		state = payload
+		render()
+	end)
+	if player.Character then
+		watchPose(player.Character)
+	end
+	player.CharacterAdded:Connect(watchPose)
+end
+
+return ItemsController

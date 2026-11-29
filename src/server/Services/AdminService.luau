@@ -23,6 +23,8 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local XPService = require(script.Parent.XPService)
 local CosmeticService = require(script.Parent.CosmeticService)
 local ServerBoostService = require(script.Parent.ServerBoostService)
+local ItemService = require(script.Parent.ItemService)
+local ItemConfig = require(Shared.Config.ItemConfig)
 
 local AdminService = {}
 
@@ -182,6 +184,27 @@ local COMMANDS: { [string]: Handler } = {
 		CosmeticService.grantTitle(target, title)
 		CosmeticService.equipTitle(target, title)
 		return true, `Gave {target.Name} the title "{title}".`
+	end,
+	giveTokens = function(_admin, target, value)
+		local amount = numberArg(value)
+		if not target or not amount then
+			return false, "Pick a player and enter an amount."
+		end
+		ItemService.addTokens(target, amount)
+		return true, `Gave {target.Name} {math.floor(amount)} Tokens.`
+	end,
+	giveItem = function(_admin, target, value)
+		if not target or type(value) ~= "string" then
+			return false, "Pick a player and type an item name or id."
+		end
+		local query = string.lower(value)
+		for _, item in ItemConfig.Items do
+			if item.id == query or string.lower(item.name) == query then
+				ItemService.grant(target, item)
+				return true, `Gave {target.Name} {item.name}.`
+			end
+		end
+		return false, "No item with that name."
 	end,
 	kick = function(admin, target)
 		if not target then

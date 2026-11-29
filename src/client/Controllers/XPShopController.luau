@@ -227,7 +227,7 @@ function XPShopController.start()
 	local hud = getHud()
 	local panel = buildPanel(hud)
 
-	Dock.addButton({ id = "Shop", icon = "🛒", label = "Shop", order = 1, accent = Theme.Accent, panel = panel })
+	Dock.addButton({ id = "XPShop", icon = "⚡", label = "XP+", order = 1, accent = Theme.Accent, panel = panel })
 end
 
 return XPShopController

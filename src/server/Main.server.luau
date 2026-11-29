@@ -31,6 +31,7 @@ local DailyRewardService = require(Services.DailyRewardService)
 local DiscoveryService = require(Services.DiscoveryService)
 local PlaytimeService = require(Services.PlaytimeService)
 local AdminService = require(Services.AdminService)
+local ItemService = require(Services.ItemService)
 local PlayerDataService = require(Services.PlayerDataService)
 
 -- Must run before StandService.start(), which scans for already-placed stands.
@@ -55,6 +56,7 @@ DailyRewardService.start()
 DiscoveryService.start()
 PlaytimeService.start()
 AdminService.start()
+ItemService.start()
 
 -- Must start last: fires DataLoaded for every current/joining player, and every other
 -- service above needs to already be listening for that signal.

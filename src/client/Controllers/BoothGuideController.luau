@@ -135,7 +135,8 @@ local function refresh()
 	for _, other in CollectionService:GetTagged(STAND_TAG) do
 		local prompt = other:FindFirstChild("DonatePrompt", true)
 		if prompt and prompt:IsA("ProximityPrompt") then
-			prompt.Enabled = other ~= stand
+			local owner = other:GetAttribute("OwnerUserId")
+			prompt.Enabled = other ~= stand and type(owner) == "number" and owner ~= 0
 		end
 	end
 	currentStand = stand

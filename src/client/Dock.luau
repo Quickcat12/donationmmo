@@ -115,7 +115,8 @@ local function ensureRail(): Frame
 			grid.FillDirectionMaxCells = count
 			frame.Size = UDim2.fromOffset(count * BUTTON + (count - 1) * GAP, BUTTON)
 			frame.AnchorPoint = Vector2.new(0.5, 1)
-			frame.Position = UDim2.new(0.5, 0, 1, -8)
+			-- Sits above Roblox's own tool hotbar, which also lives bottom-center.
+			frame.Position = UDim2.new(0.5, 0, 1, -76)
 		else
 			grid.FillDirection = Enum.FillDirection.Vertical
 			grid.FillDirectionMaxCells = count

@@ -34,6 +34,9 @@ export type RemoteName =
 	| "SessionRewardTick"
 	| "AdminCommand"
 	| "AdminResult"
+	| "ItemsUpdated"
+	| "RequestBuyItem"
+	| "RequestEquipTrail"
 
 local RemoteNames = {
 	Events = {
@@ -65,7 +68,10 @@ local RemoteNames = {
 		DiscoveryFound = "DiscoveryFound", -- server -> client, player found a landmark for the first time
 		DiscoveriesUpdated = "DiscoveriesUpdated", -- server -> client, full set of found landmark ids (on join)
 		AdminCommand = "AdminCommand", -- client -> server, an admin panel action (server re-checks group rank every time)
-		AdminResult = "AdminResult", -- server -> client, success/failure text for the admin panel
+		AdminResult = "AdminResult",
+		ItemsUpdated = "ItemsUpdated", -- server -> client, { tokens, owned, equippedTrail, worldOrder }
+		RequestBuyItem = "RequestBuyItem", -- client -> server, buy a shop item (Tokens) or prompt its Game Pass
+		RequestEquipTrail = "RequestEquipTrail", -- client -> server, equip an owned trail ("" = none) -- server -> client, success/failure text for the admin panel
 		SessionRewardTick = "SessionRewardTick", -- server -> client, next playtime payout timing + whether the player is on booth duty
 		DiscoverGamepassesResult = "DiscoverGamepassesResult", -- server -> client, the discovered list (or an error reason)
 	} :: { [string]: string },

@@ -58,6 +58,9 @@ export type PlayerProfile = {
 	journal: JournalData,
 	playtime: PlaytimeData,
 	purchaseHistory: { string }, -- recent Developer Product PurchaseIds, so a retried receipt is never granted twice
+	tokens: number, -- lobby-shop currency, earned alongside XP (ItemService)
+	ownedItems: { [string]: boolean }, -- shop items bought with Tokens (Game Pass items are checked live)
+	equippedTrail: string?,
 }
 
 local PlayerDataSchema = {}
@@ -103,6 +106,9 @@ PlayerDataSchema.Default = {
 		xpToday = 0,
 	},
 	purchaseHistory = {},
+	tokens = 0,
+	ownedItems = {},
+	equippedTrail = nil,
 } :: PlayerProfile
 
 PlayerDataSchema.ProfileStoreName = "PlayerData_v1"

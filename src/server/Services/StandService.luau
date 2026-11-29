@@ -49,6 +49,8 @@ local function updateStandVisual(stand: Model, ownerName: string?, tierOrder: nu
 	local prompt = findPrompt(stand)
 	if prompt then
 		prompt.ObjectText = ownerName or "Empty Stand"
+		-- Nothing to donate to until someone owns the booth.
+		prompt.Enabled = ownerName ~= nil
 	end
 
 	local clampedTier = math.clamp(tierOrder, 1, #RankConfig.Ranks)
@@ -250,6 +252,7 @@ local function hookStand(stand: Instance)
 	if stand:GetAttribute("OwnerUserId") == nil then
 		stand:SetAttribute("OwnerUserId", 0)
 		stand:SetAttribute("Tier", 1)
+		prompt.Enabled = false
 	end
 end
 

@@ -90,3 +90,46 @@ SERVER_BOOST_PRODUCT = {
     "duration_seconds": 15 * 60,
     "color": (230, 90, 210),
 }
+
+# Game-owned Game Passes for the "insane" lobby items (ItemConfig.luau, source =
+# "gamepass"). Owned forever and usable in every world. `item_id` is the ItemConfig id
+# whose gamepassId create_products.py patches; `render` is the Blender close-up used
+# for the store icon (art/blender/out/items/), or None for a drawn icon.
+ITEM_GAMEPASSES = [
+    {
+        "key": "item_hoverbike",
+        "item_id": "hoverbike",
+        "name": "Hoverbike",
+        "description": "A hovering superbike - the fastest ride on the island, in every world. Yours forever.",
+        "price_in_robux": 499,
+        "color": (255, 120, 60),
+        "render": "closeup_02_Hoverbike.png",
+    },
+    {
+        "key": "item_jetpack",
+        "item_id": "jetpack",
+        "name": "Jetpack",
+        "description": "Hold to fly over the lobby. Recharges on its own. Yours forever.",
+        "price_in_robux": 399,
+        "color": (255, 170, 60),
+        "render": "closeup_03_Jetpack.png",
+    },
+    {
+        "key": "item_money_gun",
+        "item_id": "money_gun",
+        "name": "Robux Rain Gun",
+        "description": "Make it rain cash (cosmetic effect). The ultimate donor flex. Yours forever.",
+        "price_in_robux": 299,
+        "color": (90, 220, 120),
+        "render": "closeup_04_MoneyGun.png",
+    },
+    {
+        "key": "item_rainbow_trail",
+        "item_id": "rainbow_trail",
+        "name": "Rainbow Trail",
+        "description": "A full-spectrum trail that follows you everywhere. Yours forever.",
+        "price_in_robux": 199,
+        "color": (255, 120, 120),
+        "render": None,
+    },
+]

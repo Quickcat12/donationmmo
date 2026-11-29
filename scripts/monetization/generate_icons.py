@@ -17,7 +17,7 @@ import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-from products import SERVER_BOOST_PRODUCT, VIP_GAMEPASS, XP_SHOP_PRODUCTS
+from products import ITEM_GAMEPASSES, SERVER_BOOST_PRODUCT, VIP_GAMEPASS, XP_SHOP_PRODUCTS
 
 SIZE = 512
 FONT_PATHS = [
@@ -172,6 +172,40 @@ def build_burst_icon(multiplier: float, color: tuple):
     return img
 
 
+RENDER_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "art", "blender", "out", "items")
+
+
+def build_item_icon(item: dict):
+    """Store icon for an item Game Pass: the Blender render on the item's colour, or
+    rainbow bands for the trail (which has no model)."""
+    icon = radial_background(item["color"]).convert("RGBA")
+    size = icon.size[0]
+    if item["render"]:
+        render_path = os.path.join(RENDER_DIR, item["render"])
+        if os.path.exists(render_path):
+            render = Image.open(render_path).convert("RGBA")
+            # Drop the flat render background: pixels close to its corner colour.
+            bg = render.getpixel((2, 2))
+            pixels = render.load()
+            for y in range(render.size[1]):
+                for x in range(render.size[0]):
+                    r, g, b, a = pixels[x, y]
+                    if abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) < 40:
+                        pixels[x, y] = (r, g, b, 0)
+            render = render.resize((int(size * 0.86), int(size * 0.86)))
+            icon.alpha_composite(render, ((size - render.size[0]) // 2, (size - render.size[1]) // 2))
+    else:
+        draw = ImageDraw.Draw(icon)
+        bands = [(255, 80, 80), (255, 170, 60), (255, 240, 80), (90, 220, 120), (80, 160, 255), (170, 100, 255)]
+        for i, color in enumerate(bands):
+            r = size * (0.42 - i * 0.045)
+            draw.arc([size / 2 - r, size * 0.62 - r, size / 2 + r, size * 0.62 + r], 180, 360, fill=color, width=int(size * 0.04))
+    draw = ImageDraw.Draw(icon)
+    draw_centered_text(draw, item["name"].upper(), size * 0.86, load_font(int(size * 0.075)), (255, 255, 255), stroke=(0, 0, 0))
+    icon.putalpha(rounded_mask(int(size * 0.18)))
+    return icon
+
+
 def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -185,6 +219,12 @@ def main():
     vip_path = os.path.join(OUTPUT_DIR, f"{VIP_GAMEPASS['key']}.png")
     vip_icon.save(vip_path)
     print(f"wrote {vip_path}")
+
+    for item in ITEM_GAMEPASSES:
+        item_icon = build_item_icon(item)
+        item_path = os.path.join(OUTPUT_DIR, f"{item['key']}.png")
+        item_icon.save(item_path)
+        print(f"Saved {item_path}")
 
     boost_icon = build_burst_icon(SERVER_BOOST_PRODUCT["xp_multiplier"], SERVER_BOOST_PRODUCT["color"])
     boost_path = os.path.join(OUTPUT_DIR, f"{SERVER_BOOST_PRODUCT['key']}.png")
