@@ -319,6 +319,40 @@ local function buildWarZone(folder: Instance, arena: ArenaGeometry.Arena, theme:
 	end
 end
 
+-- "Arena Champions": a stone tablet by the east gate; DuelService fills it in.
+local function championBoard(folder: Instance, arena: ArenaGeometry.Arena, theme: Theme, groundY: number)
+	local a = arena.angle + arena.span / 2 + 0.1
+	local p = polar(a, arena.rIn + 8, groundY)
+	local gate = polar(arena.angle + arena.span / 2, (arena.rIn + arena.rOut) / 2, groundY)
+	local face = Vector3.new(gate.X, groundY, gate.Z) + (p - gate).Unit * 30
+	local tablet = part({
+		Name = "ChampionBoard",
+		Size = Vector3.new(9, 11, 1),
+		CFrame = CFrame.lookAt(p + Vector3.new(0, 5.5, 0), Vector3.new(face.X, groundY + 5.5, face.Z)),
+		Material = theme.stoneMaterial,
+		Color = theme.stone,
+		Parent = folder,
+	})
+	part({ Name = "ChampionCap", Size = Vector3.new(10, 1, 1.6), CFrame = tablet.CFrame * CFrame.new(0, 6, 0), Material = theme.accentMaterial, Color = theme.accent, Parent = folder })
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Front
+	surface.CanvasSize = Vector2.new(360, 440)
+	surface.LightInfluence = 0.2
+	surface.Parent = tablet
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.RichText = true
+	label.TextWrapped = true
+	label.TextYAlignment = Enum.TextYAlignment.Top
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 30
+	label.TextColor3 = Color3.fromRGB(255, 240, 210)
+	label.Text = "<b>⚔️ ARENA CHAMPIONS</b>\n\nNo duels yet."
+	label.Parent = surface
+	CollectionService:AddTag(label, "ArenaChampionLabel")
+end
+
 local function buildTrainer(folder: Instance, arena: ArenaGeometry.Arena, theme: Theme, groundY: number)
 	-- Just outside the arena's west gate, facing the people walking in.
 	local a = arena.angle - arena.span / 2 - 0.1
@@ -334,6 +368,25 @@ local function buildTrainer(folder: Instance, arena: ArenaGeometry.Arena, theme:
 	NpcBuilder.attach(rig, "LeftUpperArm", { Name = "Pauldron", Size = Vector3.new(1.3, 0.5, 1.3), Material = theme.accentMaterial, Color = theme.accent }, CFrame.new(0, 0.55, 0))
 	NpcBuilder.attach(rig, "RightHand", { Name = "TrainingStaff", Size = Vector3.new(0.25, 7, 0.25), Material = Enum.Material.Wood, Color = Color3.fromRGB(110, 80, 50) }, CFrame.new(0, 2, 0))
 	NpcBuilder.prompt(rig, "Train", "Arena Trainer", "TrainerPrompt")
+	-- Practice yard: straw dummies that take hits any time (equip a weapon and swing).
+	for k = 1, 3 do
+		local spot = cf * CFrame.new(-4 - k * 6, 0, -5)
+		local dummy = NpcBuilder.npc(`TrainingDummy{k}`, "Training Dummy", spot, {
+			skin = Color3.fromRGB(205, 175, 110),
+			torso = Color3.fromRGB(170, 140, 90),
+			legs = Color3.fromRGB(120, 95, 60),
+		}, folder)
+		local humanoid = dummy:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.MaxHealth = 500
+			humanoid.Health = 500
+			humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+			humanoid.HealthDisplayDistance = 40
+		end
+		NpcBuilder.attach(dummy, "UpperTorso", { Name = "Target", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 1.4, 1.4), Material = Enum.Material.Neon, Color = Color3.fromRGB(220, 60, 60) }, CFrame.new(0, 0.2, -0.55) * CFrame.Angles(0, math.rad(90), 0))
+		part({ Name = "DummyPost", Size = Vector3.new(0.6, 3, 0.6), CFrame = spot * CFrame.new(0, 1.5, 0.8), Material = Enum.Material.Wood, Color = Color3.fromRGB(100, 72, 46), Parent = folder })
+		CollectionService:AddTag(dummy, "TrainingDummy")
+	end
 	-- A weapon rack beside the Trainer.
 	local rack = cf * CFrame.new(5, 0, 0)
 	part({ Name = "Rack", Size = Vector3.new(6, 0.5, 1), CFrame = rack * CFrame.new(0, 4, 0), Material = Enum.Material.Wood, Color = Color3.fromRGB(80, 56, 40), Parent = folder })
@@ -358,6 +411,7 @@ function ArenaBuilder.build(root: Instance, worldOrder: number, groundY: number)
 		gateArch(folder, arena, theme, 1, groundY)
 		buildWarZone(folder, arena, theme, worldOrder)
 		buildTrainer(folder, arena, theme, groundY)
+		championBoard(folder, arena, theme, groundY)
 	end
 end
 

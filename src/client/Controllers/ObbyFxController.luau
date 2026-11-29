@@ -128,6 +128,66 @@ function ObbyFxController.start()
 	CollectionService:GetInstanceAddedSignal("BouncePad"):Connect(hookBounce)
 
 	local obbyEvent = Net.get(RemoteNames.Events.ObbyEvent)
+
+	-- Speedrun timer (starts at a gate, stops at the finish or when you leave the sky).
+	local timerGui = Instance.new("ScreenGui")
+	timerGui.Name = "ObbyTimer"
+	timerGui.ResetOnSpawn = false
+	timerGui.DisplayOrder = 24
+	timerGui.Parent = player:WaitForChild("PlayerGui")
+	local timerLabel = Instance.new("TextLabel")
+	timerLabel.AnchorPoint = Vector2.new(0.5, 0)
+	timerLabel.Position = UDim2.new(0.5, 0, 0, 170)
+	timerLabel.Size = UDim2.fromOffset(300, 34)
+	timerLabel.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+	timerLabel.BackgroundTransparency = 0.2
+	timerLabel.Font = Enum.Font.GothamBlack
+	timerLabel.TextScaled = true
+	timerLabel.TextColor3 = Color3.fromRGB(255, 230, 150)
+	timerLabel.Visible = false
+	timerLabel.Parent = timerGui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = timerLabel
+	local runName: string? = nil
+	local runStart = 0
+	local function fmt(seconds: number): string
+		return string.format("%d:%05.2f", seconds // 60, seconds % 60)
+	end
+	obbyEvent.OnClientEvent:Connect(function(kind, data)
+		if kind == "timer" then
+			runName = data.course
+			runStart = data.startedAt
+			timerLabel.Visible = true
+		elseif kind == "finish" then
+			runName = nil
+			local line = `🏁 {fmt(data.time)}`
+			if data.newRecord then
+				line ..= " · NEW SERVER RECORD!"
+			elseif data.newPb then
+				line ..= " · new personal best!"
+			elseif data.pb then
+				line ..= ` · PB {fmt(data.pb)}`
+			end
+			timerLabel.Text = line
+			task.delay(5, function()
+				if not runName then
+					timerLabel.Visible = false
+				end
+			end)
+		end
+	end)
+	RunService.RenderStepped:Connect(function()
+		if runName then
+			local root = rootPart()
+			if root and root.Position.Y < 400 then
+				runName = nil -- left the sky courses
+				timerLabel.Visible = false
+				return
+			end
+			timerLabel.Text = `⏱ {runName}  {fmt(Workspace:GetServerTimeNow() - runStart)}`
+		end
+	end)
 	local lastKnock, lastHazard, lastBoost = 0, 0, 0
 	local function touchedBy(hit: BasePart): boolean
 		local c = player.Character

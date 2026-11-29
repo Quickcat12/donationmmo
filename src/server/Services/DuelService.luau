@@ -45,6 +45,7 @@ local matchOf: { [Player]: Match } = {}
 local invites: { [Player]: { from: Player, expires: number, arenaId: string } } = {}
 
 local stateEvent: RemoteEvent
+local refreshChampions: () -> ()
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -232,6 +233,7 @@ local function finish(match: Match, winner: Player?, reason: string)
 		table.remove(matches, i)
 	end
 	broadcastArenas()
+	task.defer(refreshChampions)
 end
 
 ------------------------------------------------------------------------------------
@@ -369,6 +371,35 @@ local function onRequest(player: Player, action: unknown, arg: unknown, accept: 
 	end
 end
 
+-- Arena Champions boards: the server's top duelists by wins.
+function refreshChampions()
+	local rows = {}
+	for _, p in Players:GetPlayers() do
+		local profile = PlayerDataService.get(p)
+		local record = profile and profile.duelRecord
+		if record and (record.wins + record.losses + record.ties) > 0 then
+			table.insert(rows, { name = p.DisplayName, w = record.wins, l = record.losses })
+		end
+	end
+	table.sort(rows, function(x, y)
+		return if x.w == y.w then x.l < y.l else x.w > y.w
+	end)
+	local lines = { "<b>⚔️ ARENA CHAMPIONS</b>", "" }
+	for i = 1, math.min(6, #rows) do
+		local r = rows[i]
+		table.insert(lines, `{if i == 1 then "👑" else tostring(i) .. "."} {r.name}  {r.w}W {r.l}L`)
+	end
+	if #rows == 0 then
+		table.insert(lines, "No duels yet.\nChallenge someone!")
+	end
+	local text = table.concat(lines, "\n")
+	for _, label in CollectionService:GetTagged("ArenaChampionLabel") do
+		if label:IsA("TextLabel") then
+			label.Text = text
+		end
+	end
+end
+
 function DuelService.start()
 	stateEvent = Net.get(RemoteNames.Events.DuelState)
 	Net.get(RemoteNames.Events.DuelRequest).OnServerEvent:Connect(onRequest)
@@ -422,6 +453,12 @@ function DuelService.start()
 		local match = matchOf[player]
 		if match then
 			finish(match, DuelService.opponentOf(player), "left")
+		end
+	end)
+	task.spawn(function()
+		while true do
+			refreshChampions()
+			task.wait(15)
 		end
 	end)
 	Players.PlayerAdded:Connect(function(player)

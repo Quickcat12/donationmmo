@@ -95,12 +95,22 @@ local function weapon(): ItemConfig.ItemInfo?
 	return nil
 end
 
+-- Practice mode: near a Training Dummy with a weapon out, outside a duel.
+local practiceDummy: Model? = nil
+local practiceBound = false
+
 local function targetRoot(): BasePart?
-	return opponent and rootOf(opponent.Character) or nil
+	if opponent then
+		return rootOf(opponent.Character)
+	end
+	if practiceDummy then
+		return practiceDummy:FindFirstChild("HumanoidRootPart") :: BasePart?
+	end
+	return nil
 end
 
 local function canAct(): boolean
-	return active and os.clock() >= stunnedUntil
+	return (active or practiceDummy ~= nil) and os.clock() >= stunnedUntil
 end
 
 ------------------------------------------------------------------------------------
@@ -338,7 +348,7 @@ end
 local function onJumpRequest()
 	local hum = humanoid()
 	local root = rootOf(character())
-	if not active or not hum or not root then
+	if not (active or practiceDummy) or not hum or not root then
 		return
 	end
 	local state = hum:GetState()
@@ -464,7 +474,7 @@ local function heavyAttack()
 end
 
 local function setBlock(on: boolean)
-	if not active or blocking == on then
+	if not (active or practiceDummy) or blocking == on then
 		return
 	end
 	blocking = on
@@ -477,7 +487,7 @@ local function setBlock(on: boolean)
 end
 
 local function setLock(on: boolean)
-	locked = on and opponent ~= nil
+	locked = on and (opponent ~= nil or practiceDummy ~= nil)
 	local hum = humanoid()
 	if hum then
 		hum.AutoRotate = not locked
@@ -588,6 +598,8 @@ function CombatController.setMatch(payload: { [string]: any }?)
 			setBlock(false)
 			setLock(false)
 			blocking = false
+			practiceDummy = nil
+			practiceBound = false
 		end
 		opponent = nil
 	end
@@ -618,7 +630,7 @@ function CombatController.start()
 		if hum and hum.FloorMaterial ~= Enum.Material.Air then
 			jumpsUsed = 0
 		end
-		if active and locked then
+		if (active or practiceDummy) and locked then
 			local root = rootOf(character())
 			local target = targetRoot()
 			if root and target then
@@ -636,8 +648,42 @@ function CombatController.start()
 		end
 	end)
 
+	-- Practice mode switches on near a dummy with a weapon out (never during a duel).
+	task.spawn(function()
+		while true do
+			task.wait(0.3)
+			local dummy: Model? = nil
+			local root = rootOf(character())
+			if not active and root and weapon() then
+				local best = 26
+				for _, d in game:GetService("CollectionService"):GetTagged("TrainingDummy") do
+					local dr = d:IsA("Model") and d:FindFirstChild("HumanoidRootPart") :: BasePart?
+					if dr and (dr.Position - root.Position).Magnitude < best then
+						dummy, best = d :: Model, (dr.Position - root.Position).Magnitude
+					end
+				end
+			end
+			if dummy ~= practiceDummy then
+				practiceDummy = dummy
+				if dummy and not practiceBound then
+					practiceBound = true
+					bind()
+				elseif not dummy and practiceBound and not active then
+					practiceBound = false
+					unbind()
+					setBlock(false)
+					setLock(false)
+				end
+			end
+		end
+	end)
+
 	Net.get(RemoteNames.Events.CombatFx).OnClientEvent:Connect(function(fx: { [string]: any })
 		if fx.exclude == player then
+			return
+		end
+		if fx.kind == "anim" and fx.dummy then
+			CombatAnimations.play(fx.dummy, fx.anim)
 			return
 		end
 		if fx.kind == "anim" then

@@ -587,6 +587,30 @@ local function sign(parent: Instance, cf: CFrame, text: string, color: Color3)
 	label.Parent = board
 end
 
+-- A small "today's best" board; ObbyService rewrites every board for a course.
+local function recordBoard(parent: Instance, cf: CFrame, courseId: string)
+	local anchor = part({ Name = "RecordBoard", Size = Vector3.new(1, 1, 1), CFrame = cf, Transparency = 1, CanCollide = false, CanQuery = false, Parent = parent })
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromScale(12, 1.8)
+	board.MaxDistance = 120
+	board.LightInfluence = 0
+	board.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 0.35
+	label.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+	label.Text = "⏱ Today's best: nobody yet - be first!"
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 230, 150)
+	label.Parent = board
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.3, 0)
+	corner.Parent = label
+	label:SetAttribute("CourseId", courseId)
+	CollectionService:AddTag(label, "ObbyRecordLabel")
+end
+
 function ObbyBuilder.xpFor(course: Course, worldOrder: number): number
 	return math.floor(course.xp * (1 + 0.35 * (worldOrder - 1)) / 10 + 0.5) * 10
 end
@@ -625,6 +649,7 @@ local function buildCourse(root: Instance, course: Course, index: number, worldO
 
 	local _, cf = pad(ctx, origin * CFrame.new(0, 0, 8), 16, 16, palette.alt)
 	sign(folder, origin * CFrame.new(0, 10, 0), `<b>{course.name}</b>\n<font size="16">{({ "Easy", "Medium", "Hard" })[course.difficulty]} · +{ObbyBuilder.xpFor(course, worldOrder)} XP · new layout daily</font>`, palette.accent:Lerp(Color3.new(1, 1, 1), 0.4))
+	recordBoard(folder, origin * CFrame.new(0, 5.5, 0), course.id)
 	local eligible = {}
 	for _, s in SECTIONS do
 		if s.minDifficulty <= course.difficulty then
@@ -680,6 +705,26 @@ local function buildCourse(root: Instance, course: Course, index: number, worldO
 	CollectionService:AddTag(finish, "ObbyFinish")
 	sign(folder, finishCf * CFrame.new(0, 9, -7), `<b>FINISH</b>\n<font size="16">+{ObbyBuilder.xpFor(course, worldOrder)} XP · back to the island</font>`, Color3.fromRGB(170, 255, 200))
 	local _ = e
+	-- A soft cloud deck under the course so it floats above weather, not empty blue.
+	for i = 1, 28 do
+		local t = i / 28
+		local p = origin.Position:Lerp(cf.Position, t) + Vector3.new(rng:NextNumber(-60, 60), rng:NextNumber(-40, -22), rng:NextNumber(-30, 30))
+		local puff = part({
+			Name = "Cloud",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * rng:NextNumber(18, 34),
+			CFrame = CFrame.new(p),
+			Material = Enum.Material.SmoothPlastic,
+			Color = Color3.fromRGB(250, 250, 255),
+			Transparency = 0.25,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = folder,
+		})
+		local _ = puff
+	end
 	-- Fall too far and you're returned to your last checkpoint (or the start).
 	local void = part({
 		Name = "ObbyVoid",
@@ -716,6 +761,7 @@ local function buildGate(parent: Instance, course: Course, at: CFrame, palette: 
 	local _ = ring
 	padPart:SetAttribute("CourseId", course.id)
 	CollectionService:AddTag(padPart, "ObbyGate")
+	recordBoard(gate, at * CFrame.new(0, 13.5, 0), course.id)
 	sign(gate, at * CFrame.new(0, 18, 0), `<b>{course.name}</b>\n<font size="16">Sky Obby · {({ "Easy", "Medium", "Hard" })[course.difficulty]} · step on to fly up</font>`, color)
 end
 

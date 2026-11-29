@@ -201,10 +201,97 @@ local function shoot(player: Player, item: ItemInfo, aim: Vector3, charged: bool
 	end)
 end
 
+------------------------------------------------------------------------------------
+-- Practice: Training Dummies by every arena take hits outside duels (no rewards).
+------------------------------------------------------------------------------------
+
+local PRACTICE_RANGE = 26
+local dummyHitAt: { [Model]: number } = {}
+
+local function nearestDummy(player: Player): Model?
+	local root = rootOf(player)
+	if not root then
+		return nil
+	end
+	local best: Model? = nil
+	local bestDist = PRACTICE_RANGE
+	for _, dummy in CollectionService:GetTagged("TrainingDummy") do
+		local droot = dummy:IsA("Model") and dummy:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if droot then
+			local d = (droot.Position - root.Position).Magnitude
+			if d < bestDist then
+				best, bestDist = dummy :: Model, d
+			end
+		end
+	end
+	return best
+end
+
+local function hitDummy(player: Player, dummy: Model, base: number, at: Vector3, color: Color3)
+	local humanoid = dummy:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local dmg = math.floor(base * DuelConfig.damageScale(DuelService.statsOf(player)) + 0.5)
+	humanoid.Health = math.max(1, humanoid.Health - dmg)
+	dummyHitAt[dummy] = os.clock()
+	fxEvent:FireAllClients({ kind = "hit", position = at, color = color, amount = dmg, blocked = false })
+	fxEvent:FireAllClients({ kind = "anim", player = nil, dummy = dummy, anim = "stagger" })
+end
+
+local function dummyMelee(player: Player, item: ItemInfo, step: DuelConfig.ComboStep, dummy: Model)
+	local root = rootOf(player)
+	local droot = dummy:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or not droot then
+		return
+	end
+	local offset = droot.Position - root.Position
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	if flat.Magnitude > (item.range or 6) + 2.5 then
+		return
+	end
+	if step.arc < 360 and flat.Magnitude > 1 then
+		local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+		if math.deg(math.acos(math.clamp(look:Dot(flat.Unit), -1, 1))) > step.arc / 2 + 30 then
+			return
+		end
+	end
+	hitDummy(player, dummy, (item.damage or 10) * step.mult, droot.Position + Vector3.new(0, 1, 0), item.glowColor or Color3.fromRGB(255, 235, 200))
+end
+
+local function dummyShoot(player: Player, item: ItemInfo, aim: Vector3, charged: boolean, dummy: Model)
+	local root = rootOf(player)
+	local droot = dummy:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or not droot then
+		return
+	end
+	local origin = root.Position + Vector3.new(0, 1.5, 0) + root.CFrame.LookVector * 2
+	local direction = if aim.Magnitude > 0.1 then aim.Unit else root.CFrame.LookVector
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = if player.Character then { player.Character } else {}
+	local result = Workspace:Raycast(origin, direction * (item.range or 100), params)
+	local hitPos = if result then result.Position else origin + direction * (item.range or 100)
+	local color = item.glowColor or Color3.fromRGB(255, 180, 90)
+	fxEvent:FireAllClients({ kind = "shot", from = origin, to = hitPos, color = color, speed = item.projectileSpeed or 200, heavy = charged, shooter = player })
+	if result and result.Instance:IsDescendantOf(dummy) then
+		local class = DuelConfig.Classes[item.weaponClass or "pistol"]
+		local step = if charged then class.heavy else class.combo[1]
+		task.delay((hitPos - origin).Magnitude / (item.projectileSpeed or 200), hitDummy, player, dummy, (item.damage or 8) * step.mult, hitPos, color)
+	end
+end
+
 local function onAction(player: Player, kind: unknown, a: unknown, b: unknown)
 	local match = DuelService.matchOf(player)
+	local practice: Model? = nil
 	if not match or match.phase ~= "fight" then
-		return
+		if match then
+			return -- countdown
+		end
+		practice = nearestDummy(player)
+		if not practice then
+			return
+		end
 	end
 	local f = fighter(player)
 	local now = os.clock()
@@ -235,7 +322,11 @@ local function onAction(player: Player, kind: unknown, a: unknown, b: unknown)
 		if class.ranged then
 			f.lastLight = now
 			if typeof(a) == "Vector3" then
-				shoot(player, item, a, false)
+				if practice then
+					dummyShoot(player, item, a, false, practice)
+				else
+					shoot(player, item, a, false)
+				end
 			end
 			fxEvent:FireAllClients({ kind = "anim", player = player, anim = class.combo[1].anim, class = item.weaponClass, exclude = player })
 			return
@@ -251,7 +342,11 @@ local function onAction(player: Player, kind: unknown, a: unknown, b: unknown)
 		local step = class.combo[requested]
 		fxEvent:FireAllClients({ kind = "anim", player = player, anim = step.anim, class = item.weaponClass, exclude = player })
 		-- Hits land partway through the swing.
-		task.delay(0.12, melee, player, item, step)
+		if practice then
+			task.delay(0.12, dummyMelee, player, item, step, practice)
+		else
+			task.delay(0.12, melee, player, item, step)
+		end
 	elseif kind == "heavy" then
 		if now - f.lastHeavy < DuelConfig.HeavyCooldown then
 			return
@@ -260,8 +355,14 @@ local function onAction(player: Player, kind: unknown, a: unknown, b: unknown)
 		fxEvent:FireAllClients({ kind = "anim", player = player, anim = class.heavy.anim, class = item.weaponClass, exclude = player })
 		if class.ranged then
 			if typeof(a) == "Vector3" then
-				task.delay(0.35, shoot, player, item, a, true)
+				if practice then
+					task.delay(0.35, dummyShoot, player, item, a, true, practice)
+				else
+					task.delay(0.35, shoot, player, item, a, true)
+				end
 			end
+		elseif practice then
+			task.delay(0.2, dummyMelee, player, item, class.heavy, practice)
 		else
 			task.delay(0.2, melee, player, item, class.heavy)
 		end
@@ -276,6 +377,18 @@ end
 function CombatService.start()
 	fxEvent = Net.get(RemoteNames.Events.CombatFx)
 	Net.get(RemoteNames.Events.CombatAction).OnServerEvent:Connect(onAction)
+	-- Dummies heal back up a few seconds after the last hit.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, dummy in CollectionService:GetTagged("TrainingDummy") do
+				local humanoid = dummy:FindFirstChildOfClass("Humanoid")
+				if humanoid and dummy:IsA("Model") and os.clock() - (dummyHitAt[dummy] or 0) > 4 then
+					humanoid.Health = humanoid.MaxHealth
+				end
+			end
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		fighters[player] = nil
 	end)

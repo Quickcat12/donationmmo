@@ -41,6 +41,23 @@ end
 
 local lastReset: { [Player]: number } = {}
 
+-- Speedruns: a run starts at a gate and ends at that course's finish.
+local runs: { [Player]: { course: string, started: number } } = {}
+local serverBest: { [string]: { name: string, time: number } } = {}
+
+local function fmt(seconds: number): string
+	return string.format("%d:%05.2f", seconds // 60, seconds % 60)
+end
+
+local function refreshBoards(courseId: string)
+	local best = serverBest[courseId]
+	for _, label in CollectionService:GetTagged("ObbyRecordLabel") do
+		if label:IsA("TextLabel") and label:GetAttribute("CourseId") == courseId and best then
+			label.Text = `⏱ Today's best: {best.name} {fmt(best.time)}`
+		end
+	end
+end
+
 -- Fell off or hit a hazard: back to the last checkpoint on this course, else its start.
 local function resetToCheckpoint(player: Player, courseStart: CFrame?)
 	local character = player.Character
@@ -104,6 +121,33 @@ local function onFinishTouched(finishPart: BasePart, hit: BasePart)
 	end
 	playerCooldowns[courseId] = os.time()
 
+	-- Speedrun result (only when the run started at this course's gate).
+	local run = runs[player]
+	if run and run.course == courseId then
+		runs[player] = nil
+		local elapsed = os.clock() - run.started
+		local profile = PlayerDataService.get(player)
+		local key = `{courseId}:{os.time() // 86400}`
+		local pb = profile and profile.obbyBests[key]
+		local newPb = not pb or elapsed < pb
+		if profile and newPb then
+			profile.obbyBests[key] = elapsed
+		end
+		local best = serverBest[courseId]
+		local newRecord = not best or elapsed < best.time
+		if newRecord then
+			serverBest[courseId] = { name = player.DisplayName, time = elapsed }
+			refreshBoards(courseId)
+		end
+		Net.get(RemoteNames.Events.ObbyEvent):FireClient(player, "finish", {
+			time = elapsed,
+			pb = if newPb then elapsed else pb,
+			newPb = newPb,
+			record = serverBest[courseId],
+			newRecord = newRecord,
+		})
+	end
+
 	local xpReward = (finishPart:GetAttribute("XpReward") :: number?) or DEFAULT_XP_REWARD
 	XPService.grantXp(player, xpReward, `obby_{courseId}`)
 	QuestService.reportProgress(player, "obby_finish")
@@ -152,6 +196,8 @@ function ObbyService.start()
 			cooldown[player] = os.clock()
 			CheckpointService.clear(player)
 			character:PivotTo(course.start)
+			runs[player] = { course = course.id, started = os.clock() }
+			Net.get(RemoteNames.Events.ObbyEvent):FireClient(player, "timer", { course = course.name, startedAt = workspace:GetServerTimeNow() })
 		end)
 	end
 	for _, gate in CollectionService:GetTagged("ObbyGate") do
@@ -191,6 +237,7 @@ function ObbyService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		cooldowns[player] = nil
 		lastReset[player] = nil
+		runs[player] = nil
 	end)
 end
 
