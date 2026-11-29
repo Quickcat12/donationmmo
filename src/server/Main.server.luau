@@ -39,6 +39,8 @@ local FunService = require(Services.FunService)
 local DuelService = require(Services.DuelService)
 local SkinService = require(Services.SkinService)
 local ShipService = require(Services.ShipService)
+local CombatService = require(Services.CombatService)
+local TrainerService = require(Services.TrainerService)
 local PlayerDataService = require(Services.PlayerDataService)
 
 -- Must run before StandService.start(), which scans for already-placed stands.
@@ -71,6 +73,8 @@ FunService.start()
 DuelService.start()
 SkinService.start()
 ShipService.start()
+CombatService.start()
+TrainerService.start()
 
 -- Must start last: fires DataLoaded for every current/joining player, and every other
 -- service above needs to already be listening for that signal.

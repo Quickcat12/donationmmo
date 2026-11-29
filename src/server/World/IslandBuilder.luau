@@ -161,20 +161,18 @@ local FEATURES: { Feature } = {
 	-- Obby islets.
 	{ x = 392, z = 30, radius = 46, height = 1.5, kind = "islet" }, -- Turtle Islet (east)
 	{ x = -402, z = 70, radius = 48, height = 1.5, kind = "islet" }, -- Spire Islet (west)
-	{ x = -290, z = -400, radius = 20, height = 30, kind = "stack" }, -- sea stack under the Wind Run crown
+	{ x = -290, z = -400, radius = 20, height = 30, kind = "stack" }, -- sea stack
 }
 
--- Duel Arena centres (x, z): the open grass ring between the booths and the beach.
-local ARENAS: { Vector2 } = {}
-for _, degrees in { 40, 135, 190, 320 } do
-	local a = math.rad(degrees)
-	table.insert(ARENAS, Vector2.new(math.cos(a) * 172, math.sin(a) * 172))
-end
+-- Duel Arenas: curved sand pits in the open land around the booths (ArenaGeometry).
+local ArenaGeometry = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Util.ArenaGeometry)
+local ArenaBuilder = require(script.Parent.ArenaBuilder)
+local ObbyBuilder = require(script.Parent.ObbyBuilder)
 
-local function arenaDistance(x: number, z: number): number
-	local best = math.huge
-	for _, c in ARENAS do
-		best = math.min(best, math.sqrt((x - c.X) ^ 2 + (z - c.Y) ^ 2))
+local function arenaInset(x: number, z: number): number
+	local best = -math.huge
+	for _, arena in ArenaGeometry.Arenas do
+		best = math.max(best, ArenaGeometry.inset(arena, x, z))
 	end
 	return best
 end
@@ -227,8 +225,11 @@ local function surfaceHeight(x: number, z: number): number
 	end
 	-- The plaza and booth ring are dead flat so stalls sit cleanly on the ground.
 	local r = math.sqrt(x * x + z * z)
-	local flatten = math.max(1 - smoothstep(138, 160, r), smoothstep(26, 19, arenaDistance(x, z)))
-	return lerp(h, GROUND_Y, flatten)
+	local inset = arenaInset(x, z)
+	local flatten = math.max(1 - smoothstep(138, 160, r), smoothstep(-16, -6, inset))
+	h = lerp(h, GROUND_Y, flatten)
+	-- The pit: a short slope down to the sand floor just inside the shield line.
+	return lerp(h, ArenaGeometry.FloorY, smoothstep(-2, 4, inset))
 end
 
 local function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number
@@ -244,7 +245,6 @@ local PATHS = {
 	{ 0, 124, 0, 236, 9 }, -- harbor road south to the pier
 	{ 0, -124, 120, -150, 6 }, -- to the lighthouse headland
 	{ -60, -110, -150, -130, 5 }, -- to the hill
-	{ 110, 40, 222, 30, 5 }, -- east to the Turtle Islet stepping stones
 	{ -110, 50, -226, 64, 5 }, -- west to the Spire Islet
 }
 
@@ -279,8 +279,8 @@ local function materialFor(x: number, z: number, h: number): Enum.Material
 	if x * x + z * z < (PLAZA_RADIUS + 3) ^ 2 then
 		return Enum.Material.Pavement
 	end
-	if arenaDistance(x, z) < 19 then
-		return S.pathMaterial
+	if arenaInset(x, z) > -1.5 then
+		return Enum.Material.Sand
 	end
 	if pathMask(x, z) and h < GROUND_Y + 1.5 then
 		return S.pathMaterial
@@ -1717,500 +1717,7 @@ local function buildLandmarks(parent: Instance)
 	end
 end
 
-------------------------------------------------------------------------------------
--- Obbies: three courses out to sea. Falling means a swim back, not a reset.
-------------------------------------------------------------------------------------
-
-local function platform(parent: Instance, cf: CFrame, size: Vector3, material: Enum.Material, color: Color3): Part
-	local p = part({
-		Name = "Platform",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(size.Y, size.X, size.X),
-		CFrame = cf * CFrame.Angles(0, 0, math.rad(90)),
-		Material = material,
-		Color = color,
-		Parent = parent,
-	})
-	return p
-end
-
-local function finishPad(parent: Instance, position: Vector3, courseId: string, xp: number, displayName: string)
-	local pad = part({
-		Name = "FinishPad",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(1, 10, 10),
-		CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
-		Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(110, 210, 140),
-		Parent = parent,
-	})
-	pad:SetAttribute("XpReward", xp)
-	pad:SetAttribute("CourseId", courseId)
-	CollectionService:AddTag(pad, TAGS.obbyFinish)
-
-	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromScale(10, 2.4)
-	board.StudsOffset = Vector3.new(0, 5, 0)
-	board.MaxDistance = 180
-	board.LightInfluence = 0
-	board.Parent = pad
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Text = `{displayName}\n+{xp} XP`
-	text.Font = Enum.Font.GothamBold
-	text.TextScaled = true
-	text.TextColor3 = Color3.fromRGB(170, 240, 190)
-	text.TextStrokeTransparency = 0.4
-	text.Parent = board
-end
-
-local function startSign(parent: Instance, position: Vector3, text: string)
-	local post = part({
-		Name = "CourseSign",
-		Size = Vector3.new(0.6, 6, 0.6),
-		CFrame = CFrame.new(position + Vector3.new(0, 3, 0)),
-		Material = Enum.Material.Wood,
-		Color = COLORS.woodDark,
-		Parent = parent,
-	})
-	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromScale(9, 2.4)
-	board.StudsOffset = Vector3.new(0, 4.5, 0)
-	board.MaxDistance = 120
-	board.LightInfluence = 0
-	board.Parent = post
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(240, 236, 226)
-	label.TextStrokeTransparency = 0.4
-	label.Parent = board
-end
-
-------------------------------------------------------------------------------------
--- Obby mechanics. Every jump on every course is tuned to the default character
--- (JumpHeight 7.2, WalkSpeed 16 -> ~8 studs of air): edge-to-edge gaps stay at 3-5
--- studs, rises at 2.5 or less, and every platform you land on is at least 6 across.
--- Bounce pads, wind and moving-platform carry run on the client (ObbyFxController),
--- because the player's own client owns their character's physics.
-------------------------------------------------------------------------------------
-
-local MECH = {
-	lily = Color3.fromRGB(120, 200, 110),
-	bounce = Color3.fromRGB(255, 90, 200),
-	treadmill = Color3.fromRGB(60, 60, 70),
-	wind = Color3.fromRGB(200, 235, 255),
-	vanish = Color3.fromRGB(160, 220, 255),
-	mover = Color3.fromRGB(255, 170, 80),
-	checkpoint = Color3.fromRGB(110, 170, 230),
-}
-
-local worldOrder = 1 -- set in build(); later worlds pay more and push a little harder
-
-local function courseXp(base: number): number
-	return math.floor(base * (1 + 0.35 * (worldOrder - 1)) / 10 + 0.5) * 10
-end
-
-local function checkpointPad(parent: Instance, position: Vector3, diameter: number): Part
-	local p = platform(parent, CFrame.new(position), Vector3.new(diameter, 1.4, diameter), Enum.Material.SmoothPlastic, MECH.checkpoint)
-	p.Name = "Checkpoint"
-	CollectionService:AddTag(p, TAGS.checkpoint)
-	local ring = part({
-		Name = "CheckpointRing",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.1, diameter - 1.2, diameter - 1.2),
-		CFrame = CFrame.new(position + Vector3.new(0, 0.72, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(190, 230, 255),
-		CanCollide = false,
-		CanQuery = false,
-		Parent = parent,
-	})
-	ring.CastShadow = false
-	return p
-end
-
--- Sinks a little while you stand on it and floats back up: keep moving.
-local function lilyPad(parent: Instance, position: Vector3, diameter: number): Part
-	local p = platform(parent, CFrame.new(position), Vector3.new(diameter, 1, diameter), Enum.Material.LeafyGrass, MECH.lily)
-	p.Name = "LilyPad"
-	local home = p.CFrame
-	local sinking = false
-	p.Touched:Connect(function(hit)
-		if sinking or not hit.Parent or not hit.Parent:FindFirstChildOfClass("Humanoid") then
-			return
-		end
-		sinking = true
-		TweenService:Create(p, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { CFrame = home - Vector3.new(0, 1.8, 0) }):Play()
-		task.delay(2.6, function()
-			local up = TweenService:Create(p, TweenInfo.new(1, Enum.EasingStyle.Sine), { CFrame = home })
-			up:Play()
-			up.Completed:Wait()
-			sinking = false
-		end)
-	end)
-	return p
-end
-
--- Slides back and forth; ObbyFxController carries anyone standing on it.
-local function mover(parent: Instance, cf: CFrame, size: Vector3, offset: Vector3, period: number, color: Color3?): Part
-	local p = part({
-		Name = "MovingPlatform",
-		Size = size,
-		CFrame = cf,
-		Material = Enum.Material.SmoothPlastic,
-		Color = color or MECH.mover,
-		Parent = parent,
-	})
-	CollectionService:AddTag(p, "MovingPlatform")
-	TweenService:Create(p, TweenInfo.new(period / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { CFrame = cf + offset }):Play()
-	return p
-end
-
--- Fades out a moment after you step on it, comes back a few seconds later.
-local function vanishTile(parent: Instance, cf: CFrame, size: Vector3, delayTime: number): Part
-	local p = part({
-		Name = "VanishTile",
-		Size = size,
-		CFrame = cf,
-		Material = Enum.Material.Glass,
-		Color = MECH.vanish,
-		Transparency = 0.15,
-		Parent = parent,
-	})
-	local busy = false
-	p.Touched:Connect(function(hit)
-		if busy or not hit.Parent or not hit.Parent:FindFirstChildOfClass("Humanoid") then
-			return
-		end
-		busy = true
-		TweenService:Create(p, TweenInfo.new(delayTime), { Transparency = 0.85 }):Play()
-		task.delay(delayTime, function()
-			p.CanCollide = false
-			task.wait(2.5)
-			p.CanCollide = true
-			TweenService:Create(p, TweenInfo.new(0.3), { Transparency = 0.15 }):Play()
-			busy = false
-		end)
-	end)
-	return p
-end
-
-local function bouncePad(parent: Instance, position: Vector3, diameter: number, launch: number): Part
-	local p = part({
-		Name = "BouncePad",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.5, diameter, diameter),
-		CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
-		Material = Enum.Material.Neon,
-		Color = MECH.bounce,
-		Parent = parent,
-	})
-	p:SetAttribute("Launch", launch)
-	CollectionService:AddTag(p, "BouncePad")
-	local sparkle = Instance.new("ParticleEmitter")
-	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	sparkle.Color = ColorSequence.new(MECH.bounce)
-	sparkle.Size = NumberSequence.new(0.35, 0)
-	sparkle.Lifetime = NumberRange.new(0.6, 1)
-	sparkle.Speed = NumberRange.new(4, 7)
-	sparkle.EmissionDirection = Enum.NormalId.Right -- cylinder axis is X: "Right" is up
-	sparkle.Rate = 8
-	sparkle.LightEmission = 1
-	sparkle.Parent = p
-	return p
-end
-
--- A box of air that pushes players sideways (client applies it). Visible streaks
--- show which way it blows.
-local function windZone(parent: Instance, cf: CFrame, size: Vector3, push: Vector3)
-	local zone = part({
-		Name = "WindZone",
-		Size = size,
-		CFrame = cf,
-		Transparency = 1,
-		CanCollide = false,
-		CanQuery = false,
-		CanTouch = false,
-		Parent = parent,
-	})
-	zone:SetAttribute("Push", push)
-	CollectionService:AddTag(zone, "WindZone")
-	local streaks = Instance.new("ParticleEmitter")
-	streaks.Color = ColorSequence.new(MECH.wind)
-	streaks.Transparency = NumberSequence.new(0.5, 1)
-	streaks.Size = NumberSequence.new(0.25)
-	streaks.Lifetime = NumberRange.new(1.2, 1.8)
-	streaks.Speed = NumberRange.new(push.Magnitude * 1.2)
-	streaks.Rate = 40
-	streaks.LightEmission = 0.4
-	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
-	streaks.Squash = NumberSequence.new(2.5)
-	streaks.Acceleration = Vector3.zero
-	streaks.EmissionDirection = Enum.NormalId.Front
-	streaks.SpreadAngle = Vector2.new(5, 5)
-	local emitter = part({
-		Name = "WindSource",
-		Size = Vector3.new(size.Z, size.Y, 0.2),
-		-- Sits on the upwind face and blows along the push direction.
-		CFrame = CFrame.lookAt(cf.Position - push.Unit * (size.X / 2), cf.Position),
-		Transparency = 1,
-		CanCollide = false,
-		CanQuery = false,
-		CanTouch = false,
-		Parent = parent,
-	})
-	streaks.Parent = emitter
-end
-
-------------------------------------------------------------------------------------
--- Courses
-------------------------------------------------------------------------------------
-
--- Lily Hop (east, easy): stones and sinking lily pads out to Turtle Islet, with two
--- drifting stones in the middle.
-local function buildTurtleIslet(parent: Instance)
-	local folder = Instance.new("Folder")
-	folder.Name = "turtle_islet"
-	folder.Parent = parent
-	local startX, z = 240, 32
-	startSign(folder, Vector3.new(startX - 8, surfaceHeight(startX - 8, z), z + 7), "Lily Hop\nEasy · lily pads sink!")
-	local x = startX
-	for i = 1, 10 do
-		x += 11
-		local pos = Vector3.new(x, 2.6 + (i % 2) * 0.8, z + (if i % 2 == 0 then 2.5 else -2.5))
-		if i % 3 == 0 then
-			lilyPad(folder, pos, 7.5)
-		elseif i == 5 or i == 8 then
-			mover(folder, CFrame.new(pos), Vector3.new(7, 1.2, 7), Vector3.new(0, 0, 6), 5, Color3.fromRGB(150, 140, 120))
-		else
-			platform(folder, CFrame.new(pos), Vector3.new(7, 1.2, 7), Enum.Material.Slate, COLORS.stone)
-		end
-		if i == 6 then
-			checkpointPad(folder, Vector3.new(x, 3.4, z + 9), 6)
-		end
-	end
-	finishPad(folder, Vector3.new(392, surfaceHeight(392, 30) + 0.6, 30), "turtle_islet", courseXp(80), "Lily Hop")
-end
-
--- Bounce Spire (west, medium): pistons across the water, then bounce pads up a
--- spiral of ledges around the sea spire.
-local function buildSpireIslet(parent: Instance)
-	local folder = Instance.new("Folder")
-	folder.Name = "spire_islet"
-	folder.Parent = parent
-	local startX, z = -240, 64
-	startSign(folder, Vector3.new(startX + 8, surfaceHeight(startX + 8, z), z + 7), "Bounce Spire\nMedium · ride the pink pads up")
-	local x = startX
-	for i = 1, 9 do
-		x -= 11
-		local pos = Vector3.new(x, 3, z + math.sin(i * 1.3) * 2.5)
-		if i % 3 == 2 then
-			-- Pistons: rise and fall 3 studs; time the hop.
-			mover(folder, CFrame.new(pos), Vector3.new(7, 1.2, 7), Vector3.new(0, 3, 0), 4)
-		else
-			platform(folder, CFrame.new(pos), Vector3.new(7, 1.2, 7), Enum.Material.Slate, COLORS.stone)
-		end
-	end
-	local spireX, spireZ = -402, 70
-	local ledges = 8
-	local rise = 9
-	local spireTop = 4 + ledges * rise
-	part({
-		Name = "Spire",
-		Size = Vector3.new(14, spireTop, 14),
-		CFrame = CFrame.new(spireX, spireTop / 2, spireZ) * CFrame.Angles(0, 0.4, 0),
-		Material = Enum.Material.Slate,
-		Color = COLORS.rock,
-		Parent = folder,
-	})
-	-- ~13 studs of bounce height for a 9 stud climb: generous, but you still steer.
-	local launch = 72
-	for k = 0, ledges - 1 do
-		local a = math.rad(200 + k * 45)
-		local center = Vector3.new(spireX + math.cos(a) * 11, 4 + k * rise, spireZ + math.sin(a) * 11)
-		if k == 3 or k == 6 then
-			checkpointPad(folder, center, 8)
-		else
-			platform(folder, CFrame.new(center), Vector3.new(8, 1.4, 8), Enum.Material.Slate, COLORS.stone)
-		end
-		bouncePad(folder, center + Vector3.new(0, 0.95, 0), 3.6, launch)
-	end
-	finishPad(folder, Vector3.new(spireX, spireTop + 0.5, spireZ), "spire_islet", courseXp(140), "Bounce Spire")
-end
-
--- Wind Run (north-west, hard): from the summit out to the sea-stack crown: floating
--- rocks, a backward treadmill, a crosswind, sliding platforms, glass tiles that vanish.
-local STACK_X, STACK_Z = -290, -400
-local function buildSkyRocks(parent: Instance)
-	local folder = Instance.new("Folder")
-	folder.Name = "sky_rocks"
-	folder.Parent = parent
-	local start = Vector3.new(-186, 0, -176)
-	local startY = surfaceHeight(start.X, start.Z)
-	startSign(folder, Vector3.new(start.X, startY, start.Z), "Wind Run\nHard · treadmill, wind, vanishing glass")
-	local flat = Vector3.new(STACK_X - start.X, 0, STACK_Z - start.Z)
-	local dir = flat.Unit
-	local right = Vector3.new(-dir.Z, 0, dir.X)
-	local base = startY + 2
-	local function at(s: number, lateral: number, y: number): CFrame
-		local p = Vector3.new(start.X, 0, start.Z) + dir * s + right * lateral
-		return CFrame.lookAt(Vector3.new(p.X, y, p.Z), Vector3.new(p.X, y, p.Z) + dir)
-	end
-	local push = 14 + worldOrder -- crosswind gets a little stronger every world
-
-	-- 1. Floating rocks.
-	for i, s in { 10, 20, 30, 40, 50 } do
-		platform(folder, at(s, (i % 2) * 2 - 1, base + i * 0.8), Vector3.new(6.5, 1.4, 6.5), Enum.Material.Slate, COLORS.rock)
-	end
-	-- 2. Treadmill running back toward you.
-	local mill = part({
-		Name = "Treadmill",
-		Size = Vector3.new(6, 1, 30),
-		CFrame = at(71, 0, base + 4.5),
-		Material = Enum.Material.DiamondPlate,
-		Color = MECH.treadmill,
-		Parent = folder,
-	})
-	mill.AssemblyLinearVelocity = -dir * 9
-	for side = -1, 1, 2 do
-		part({ Name = "Rail", Size = Vector3.new(0.4, 1.2, 30), CFrame = at(71, side * 3.2, base + 5.4), Material = Enum.Material.Metal, Color = COLORS.accent, Parent = folder })
-	end
-	checkpointPad(folder, at(93, 0, base + 5).Position, 8)
-	-- 3. Crosswind over three stones.
-	for i, s in { 104, 115, 126 } do
-		platform(folder, at(s, -1.5, base + 5 + i * 0.6), Vector3.new(7.5, 1.4, 7.5), Enum.Material.Slate, COLORS.rock)
-	end
-	windZone(folder, at(115, 0, base + 10), Vector3.new(30, 16, 36), right * push)
-	-- 4. Sliding platforms.
-	mover(folder, at(137, -4, base + 7.5), Vector3.new(7, 1.2, 7), right * 8, 3.6)
-	mover(folder, at(148, 4, base + 8), Vector3.new(7, 1.2, 7), -right * 8, 3.6)
-	checkpointPad(folder, at(159, 0, base + 8.5).Position, 8)
-	-- 5. Vanishing glass (faster in higher worlds).
-	local fade = math.max(0.35, 0.8 - worldOrder * 0.04)
-	for i, s in { 169, 178, 187, 196 } do
-		vanishTile(folder, at(s, (i % 2) * 3 - 1.5, base + 9 + i * 0.5), Vector3.new(6, 1, 6), fade)
-	end
-	-- 6. Steps up to the crown on the sea stack.
-	for i, s in { 206, 216, 226 } do
-		platform(folder, at(s, 0, base + 11 + i * 1.5), Vector3.new(7, 1.4, 7), Enum.Material.Slate, COLORS.rock)
-	end
-	local crownY = base + 17
-	local crown = Vector3.new(STACK_X, crownY, STACK_Z)
-	uprightCylinder({ Name = "StackCrown", Material = Enum.Material.Slate, Color = COLORS.rock, Parent = folder }, crown - Vector3.new(0, 15, 0), 30, 16)
-	finishPad(folder, crown + Vector3.new(0, 0.6, 0), "sky_rocks", courseXp(320), "Wind Run")
-	addDiscovery(folder, "sea_stack", "The Sea Stack", crown + Vector3.new(0, 4, 0), Vector3.new(18, 8, 18), 250)
-end
-
-------------------------------------------------------------------------------------
--- Duel Arenas: four sunken stone rings in the open grass between the booths and the
--- beach (Institute-style proving grounds). Razors and swords only hurt in here - see
--- DuelService.
-------------------------------------------------------------------------------------
-
-local function buildArena(parent: Instance, index: number, center: Vector3)
-	local folder = Instance.new("Model")
-	folder.Name = `DuelArena{index}`
-	folder.Parent = parent
-	local floorY = GROUND_Y + 0.5
-	local radius = 15
-	local floor = uprightCylinder({ Name = "ArenaFloor", Material = Enum.Material.Slate, Color = COLORS.stone, Parent = folder }, Vector3.new(center.X, floorY, center.Z), 1, radius * 2)
-	floor:SetAttribute("Radius", radius)
-	CollectionService:AddTag(floor, "DuelArena")
-	-- Sigil ring on the floor in the world's accent colour.
-	for k = 0, 23 do
-		local a = k / 24 * math.pi * 2
-		local tile = part({
-			Name = "Sigil",
-			Size = Vector3.new(0.9, 0.08, 2.4),
-			CFrame = CFrame.lookAt(Vector3.new(center.X + math.cos(a) * 10, floorY + 0.52, center.Z + math.sin(a) * 10), Vector3.new(center.X, floorY + 0.52, center.Z)),
-			Material = Enum.Material.Neon,
-			Color = COLORS.accent,
-			CanCollide = false,
-			CanQuery = false,
-			Parent = folder,
-		})
-		tile.CastShadow = false
-	end
-	-- Chest-high wall with two openings (toward the plaza and away from it).
-	local toPlaza = math.atan2(-center.Z, -center.X)
-	local segments = 22
-	for k = 0, segments - 1 do
-		local a = k / segments * math.pi * 2
-		local diff = math.abs(math.atan2(math.sin(a - toPlaza), math.cos(a - toPlaza)))
-		if diff < 0.3 or diff > math.pi - 0.3 then
-			continue
-		end
-		local pos = Vector3.new(center.X + math.cos(a) * (radius + 1), GROUND_Y + 2, center.Z + math.sin(a) * (radius + 1))
-		part({
-			Name = "Wall",
-			Size = Vector3.new(1.6, 4, (radius + 1) * 2 * math.pi / segments + 0.3),
-			CFrame = CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z)) * CFrame.Angles(0, math.rad(90), 0),
-			Material = Enum.Material.Cobblestone,
-			Color = COLORS.rock,
-			Parent = folder,
-		})
-	end
-	-- Four pillars with braziers and class banners.
-	for k = 0, 3 do
-		local a = toPlaza + math.rad(45) + k * math.pi / 2
-		local base = Vector3.new(center.X + math.cos(a) * (radius + 2.5), GROUND_Y, center.Z + math.sin(a) * (radius + 2.5))
-		part({ Name = "Pillar", Size = Vector3.new(2.4, 11, 2.4), CFrame = CFrame.new(base + Vector3.new(0, 5.5, 0)), Material = Enum.Material.Slate, Color = COLORS.stone, Parent = folder })
-		local bowl = uprightCylinder({ Name = "Brazier", Material = Enum.Material.Metal, Color = COLORS.woodDark, Parent = folder }, base + Vector3.new(0, 11.6, 0), 1.2, 3.4)
-		local fire = Instance.new("Fire")
-		fire.Size = 5
-		fire.Heat = 8
-		fire.Color = Color3.fromRGB(255, 150, 60)
-		fire.SecondaryColor = COLORS.accent
-		fire.Parent = bowl
-		local light = Instance.new("PointLight")
-		light.Range = 22
-		light.Brightness = 1.6
-		light.Color = Color3.fromRGB(255, 180, 110)
-		light.Parent = bowl
-		local banner = part({
-			Name = "Banner",
-			Size = Vector3.new(2.2, 5.5, 0.15),
-			CFrame = CFrame.lookAt(base + Vector3.new(0, 6.5, 0), Vector3.new(center.X, GROUND_Y + 6.5, center.Z)) * CFrame.new(0, 0, -1.3),
-			Material = Enum.Material.Fabric,
-			Color = COLORS.accent,
-			CanCollide = false,
-			Parent = folder,
-		})
-		banner.CastShadow = false
-	end
-	-- Sign over the plaza-side opening.
-	local signPos = Vector3.new(center.X + math.cos(toPlaza) * (radius + 3), GROUND_Y + 7, center.Z + math.sin(toPlaza) * (radius + 3))
-	local anchor = part({ Name = "ArenaSign", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(signPos), Transparency = 1, CanCollide = false, CanQuery = false, Parent = folder })
-	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromScale(14, 3.6)
-	board.MaxDistance = 160
-	board.LightInfluence = 0
-	board.Parent = anchor
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.RichText = true
-	label.Text = `<b>⚔️ DUEL ARENA</b>\n<font size="14">Razors & swords only hurt in here · win for XP + 💰</font>`
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(255, 235, 200)
-	label.TextStrokeTransparency = 0.3
-	label.Parent = board
-end
-
-local function buildArenas(parent: Instance)
-	local folder = Instance.new("Folder")
-	folder.Name = "DuelArenas"
-	folder.Parent = parent
-	for i, spot in ARENAS do
-		buildArena(folder, i, Vector3.new(spot.X, GROUND_Y, spot.Y))
-	end
-end
+local worldOrder = 1 -- set in build()
 
 ------------------------------------------------------------------------------------
 
@@ -2237,17 +1744,24 @@ function IslandBuilder.build(root: Instance, style: Style?, world: { id: string,
 	buildLandmarks(root)
 	buildFeatures(root)
 	buildServerBoard(root)
-	buildArenas(root)
+	ArenaBuilder.build(root, worldOrder, GROUND_Y)
 	if world then
 		SkyLadder.build(root, world :: any, Vector3.new(0, GROUND_Y, -78))
 	end
 
-	local obbies = Instance.new("Folder")
-	obbies.Name = "Obbies"
-	obbies.Parent = root
-	buildTurtleIslet(obbies)
-	buildSpireIslet(obbies)
-	buildSkyRocks(obbies)
+	-- Sky Obby gates line the west side of the harbor road, facing it.
+	local gates = {}
+	for i, z in { 142, 166, 190 } do
+		local x = -30
+		table.insert(gates, CFrame.lookAt(Vector3.new(x, surfaceHeight(x, z), z), Vector3.new(0, surfaceHeight(x, z), z)))
+		local _ = i
+	end
+	ObbyBuilder.build(root, worldOrder, {
+		base = COLORS.stoneLight or COLORS.stone,
+		alt = COLORS.stone,
+		accent = COLORS.accent,
+		material = Enum.Material.SmoothPlastic,
+	}, gates)
 
 	print(string.format(
 		"[IslandBuilder] %s built in %.2fs (terrain %.2fs), Blender assets: %s",

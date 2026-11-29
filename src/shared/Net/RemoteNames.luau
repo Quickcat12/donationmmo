@@ -40,6 +40,13 @@ export type RemoteName =
 	| "CaptainDialog"
 	| "RequestBoardShip"
 	| "ShipCutscene"
+	| "ObbyEvent"
+	| "DuelRequest"
+	| "DuelState"
+	| "CombatAction"
+	| "CombatFx"
+	| "TrainerAction"
+	| "TrainerState"
 	| "RequestBuyItem"
 	| "RequestEquipTrail"
 	| "RequestBoothStyle"
@@ -91,6 +98,13 @@ local RemoteNames = {
 		SkinsUpdated = "SkinsUpdated", -- server -> client, { equipped, rank }
 		CaptainDialog = "CaptainDialog", -- server -> client, Captain Colloway's lines { lines, canBoard, nextColor }
 		RequestBoardShip = "RequestBoardShip", -- client -> server, "take me" - server re-checks the level gate
+		ObbyEvent = "ObbyEvent", -- client -> server, "reset" (hit a hazard / fell): back to checkpoint
+		DuelRequest = "DuelRequest", -- client -> server, ("challenge", userId) | ("respond", userId, accept) | ("forfeit")
+		DuelState = "DuelState", -- server -> client(s), invites, match start/updates/end, arena status
+		CombatAction = "CombatAction", -- client -> server, ("light", step) | ("heavy") | ("shoot", aim, charged) | ("block", on) | ("move", kind)
+		CombatFx = "CombatFx", -- server -> clients, animations, hits, shots, knockback
+		TrainerAction = "TrainerAction", -- client -> server, ("upgrade", statId)
+		TrainerState = "TrainerState", -- server -> client, { stats, caps, tokens, open }
 		ShipCutscene = "ShipCutscene", -- server -> client, { phase = "depart"|"arrive", ... } plays the Torch Ship cutscene
 		RequestBuyItem = "RequestBuyItem", -- client -> server, buy a shop item (Tokens) or prompt its Game Pass
 		RequestBoothStyle = "RequestBoothStyle", -- client -> server, (action "buy"|"equip"|"unequip", kind "theme"|"effect", id)

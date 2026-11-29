@@ -66,6 +66,15 @@ local function onCharacterAdded(player: Player, character: Model)
 	end
 end
 
+-- The player's current checkpoint (nil when none / expired).
+function CheckpointService.get(player: Player): CFrame?
+	local cp = lastCheckpoint[player]
+	if cp and os.clock() - (checkpointSetAt[player] or 0) <= CHECKPOINT_TTL_SECONDS then
+		return cp
+	end
+	return nil
+end
+
 function CheckpointService.start()
 	for _, part in CollectionService:GetTagged(CHECKPOINT_TAG) do
 		hookCheckpoint(part)
