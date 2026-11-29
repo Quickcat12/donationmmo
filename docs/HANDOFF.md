@@ -325,3 +325,14 @@ Done offline. Everything type-checks with luau-lsp; nothing has been play-tested
   and productId is 0). Rotate the Open Cloud key, then run
   scripts/monetization/create_products.py, which now creates the item passes too. Max
   Players is still 60 (should be 30, set on Creator Hub).
+
+## 11. Duel v2, Sky Obbies, Skyport (published to all 10 places 2026-11-29)
+
+- **Duel arenas** - `src/shared/Util/ArenaGeometry.luau` (3 curved sand pits per island: north/east/west, ~125x72, shields to Y+900), `src/server/World/ArenaBuilder.luau` (per-world themes by world order, war-zone props, stands, gate arches, Trainer NPC at the west gate). Rules in `src/shared/Config/DuelConfig.luau`.
+- **Matches** - `DuelService` (challenge/accept via `DuelRequest`, shield up, spectators moved to the stands, 4 s countdown, 120 s, KO or most damage wins, exact tie pays nothing, win +250 XP +60 Tokens, loss -120 XP floored at the current Color). `CombatService` validates attacks (combo step, range, arc, block, armor, knockback sent to the victim's client). `TrainerService` sells stats (caps per Color).
+- **Client combat** - `CombatController` (lock-on bound after the default camera, smart dash: toward/orbit/back, multi-jump, combos, heavies, guns, block, ContextActionService mobile buttons), `CombatAnimations` (procedural Motor6D keyframes per weapon class, layered in PreSimulation), `DuelController` (arena card, invite, HUD, result, Trainer window).
+- **Weapons/armor** in `ItemConfig` (weaponClass; Razor tiers from Gold up). Models from `art/blender/duel_ship.py` -> `ItemAssets` via `Dev/ItemAssetImporter` (Sword, Razor, TorchShip jet, Dagger, Pistol, Blaster, Saber, PulseFist).
+- **Sky obbies** - `src/server/World/ObbyBuilder.luau`: 30 section types, seeded daily per world, 3 courses at Y=700 south of the island inside ForceField walls, gates by the harbor road (x=-30), void under each course -> checkpoint, finish pays XP and sends you to MainSpawn. Client motion/knock/hazards/speed/boost/gravity in `ObbyFxController` (server clock driven).
+- **Skyport** - `ShipService`: pad at (70, 5.5, 200), jet hovering bow -Z, ramp to the west hatch, Colloway in Gray officer uniform (`World/NpcBuilder.grayUniform`), guards, Sculptor at (18,188). Jet cutscenes in `ShipCutsceneController` use local stand-ins.
+- **Verified in Studio**: arenas, skyport (World 1 + Celestial preview), obby gate teleport, Trainer upgrade, a 2-player match start->timer->end. **Not verified**: hit damage between two players, guns, PulseArmor, live cross-place ship travel.
+- **Not built** (user asked to skip): spectator Robux betting.
