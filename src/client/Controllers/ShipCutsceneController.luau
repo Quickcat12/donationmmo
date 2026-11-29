@@ -47,6 +47,7 @@ local playing = false
 ------------------------------------------------------------------------------------
 
 local hiddenGuis: { ScreenGui } = {}
+local cinematic = false
 
 local function controls(): any?
 	local ok, module = pcall(function()
@@ -58,6 +59,20 @@ end
 
 local function setCinematic(on: boolean)
 	local playerGui = player:WaitForChild("PlayerGui")
+	if on == cinematic then
+		-- Already in this mode (Studio runs the arrival straight after the departure).
+		if not on then
+			return
+		end
+		for _, g in playerGui:GetChildren() do
+			if g:IsA("ScreenGui") and g ~= gui and g.Enabled and g.Name ~= "TeleportGui" then
+				g.Enabled = false
+				table.insert(hiddenGuis, g)
+			end
+		end
+		return
+	end
+	cinematic = on
 	if on then
 		hiddenGuis = {}
 		for _, g in playerGui:GetChildren() do
@@ -372,10 +387,10 @@ local function sculptorBeat(payload: { [string]: any }, guardActors: { Actor })
 	if newRank then
 		task.wait(0.5) -- the server re-skins the character during the white-out
 		TweenService:Create(flash, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
-		task.spawn(shot, (spot * CFrame.new(0, 3, -9)).Position, function()
+		task.spawn(shot, (spot * CFrame.new(-7, 3.2, -3)).Position, function()
 			local r = rootPart()
 			return (r and r.Position or spot.Position) + Vector3.new(0, 1, 0)
-		end, 3.8, (spot * CFrame.new(0, 2.4, -7)).Position)
+		end, 3.8, (spot * CFrame.new(-5.5, 2.6, -2.5)).Position)
 		showBanner(`YOU ARE NOW {string.upper(newRank)}`, `New Color, new chat tag, new skins (Shop > Skins). Welcome to {payload.worldName}.`, color, 3.2)
 	else
 		showBanner(`WELCOME TO {string.upper(payload.worldName or "")}`, "The Sculptor nods. Your colours are already true.", color, 2.2)
@@ -673,7 +688,7 @@ local function showDialog(payload: { speaker: string, lines: { string }, canBoar
 			body.MaxVisibleGraphemes = -1
 		end)
 		if index < #payload.lines then
-			button("Next ▸", Theme.Accent, 1, nextLine)
+			button("Next", Theme.Accent, 1, nextLine)
 			button("Close", Theme.Background, 2, function()
 				dialogCard.Visible = false
 			end)
@@ -743,7 +758,7 @@ local function build()
 	dialogCard = UICreate("Frame", {
 		Name = "Dialog",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -96),
+		Position = UDim2.new(0.5, 0, 1, -150),
 		Size = UDim2.fromOffset(540, 178),
 		BackgroundColor3 = Theme.Panel,
 		BackgroundTransparency = 0.04,
