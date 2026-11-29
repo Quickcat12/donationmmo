@@ -24,7 +24,7 @@ local Dock = require(script.Parent.Parent.Dock)
 local player = Players.LocalPlayer
 
 type ItemInfo = ItemConfig.ItemInfo
-type State = { tokens: number, owned: { string }, equippedTrail: string?, worldOrder: number }
+type State = { tokens: number, owned: { string }, equippedTrail: string?, equippedArmor: string?, worldOrder: number }
 
 local ItemsController = {}
 
@@ -99,6 +99,13 @@ local function itemCard(item: ItemInfo, order: number)
 		color = equipped and Theme.Success or Theme.Accent
 		action = function()
 			Net.get(RemoteNames.Events.RequestEquipTrail):FireServer(equipped and "" or item.id)
+		end
+	elseif owned and item.kind == "armor" then
+		local equipped = state.equippedArmor == item.id
+		label = equipped and "Wearing" or "Wear"
+		color = equipped and Theme.Success or Theme.Accent
+		action = function()
+			Net.get(RemoteNames.Events.RequestEquipTrail):FireServer(item.id)
 		end
 	elseif owned then
 		label = "In hotbar"
