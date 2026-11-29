@@ -11,7 +11,7 @@
 
 local VIPConfig = {}
 
-VIPConfig.GamepassId = 0 -- filled in by scripts/monetization/create_products.py
+VIPConfig.GamepassId = 2100578039 -- filled in by scripts/monetization/create_products.py
 VIPConfig.Name = "VIP Ascendant"
 VIPConfig.XpMultiplier = 1.15
 

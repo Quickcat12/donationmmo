@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemConfig = require(Shared.Config.ItemConfig)
+local BoothConfig = require(Shared.Config.BoothConfig)
+local RankConfig = require(Shared.Config.RankConfig)
 local WorldConfig = require(Shared.Config.WorldConfig)
 local Net = require(Shared.Net.Net)
 local RemoteNames = require(Shared.Net.RemoteNames)
@@ -139,11 +141,155 @@ local function itemCard(item: ItemInfo, order: number)
 	end
 end
 
+------------------------------------------------------------------------------------
+-- Booth tab (BoothConfig themes/effects, BoothStyleService)
+------------------------------------------------------------------------------------
+
+type BoothState = { themes: { string }, effects: { string }, theme: string?, effect: string?, rankOrder: number }
+local booth: BoothState = { themes = {}, effects = {}, theme = nil, effect = nil, rankOrder = 1 }
+
+local function sectionHeader(text: string, order: number)
+	UICreate("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 22),
+		LayoutOrder = order,
+		BackgroundTransparency = 1,
+		Text = text,
+		Font = Theme.Font,
+		TextSize = 12,
+		TextColor3 = Theme.TextSecondary,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = list,
+	})
+end
+
+local function boothCard(kind: string, entry: any, order: number)
+	local ownedList = if kind == "theme" then booth.themes else booth.effects
+	local owned = table.find(ownedList, entry.id) ~= nil
+	local equipped = (if kind == "theme" then booth.theme else booth.effect) == entry.id
+	local locked = entry.minRank > booth.rankOrder
+	local rank = RankConfig.Ranks[entry.minRank]
+	local accent = rank and rank.color or Theme.Accent
+
+	local card = UICreate("Frame", {
+		Size = UDim2.new(1, 0, 0, 64),
+		LayoutOrder = order,
+		BackgroundColor3 = Theme.PanelLight,
+		Parent = list,
+	}, {
+		UICreate("UICorner", { CornerRadius = UDim.new(0, 10) }),
+		UICreate("UIStroke", { Color = accent, Transparency = locked and 0.85 or 0.45, Thickness = 1.5 }),
+	}) :: Frame
+
+	-- Preview: two colour swatches for themes, the icon for effects.
+	local preview = UICreate("Frame", {
+		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.fromOffset(48, 48),
+		BackgroundColor3 = Theme.Background,
+		ClipsDescendants = true,
+		Parent = card,
+	}, { UICreate("UICorner", { CornerRadius = UDim.new(0, 10) }) }) :: Frame
+	if kind == "theme" then
+		for i, color in entry.swatch do
+			UICreate("Frame", {
+				Position = UDim2.fromScale((i - 1) / #entry.swatch, 0),
+				Size = UDim2.fromScale(1 / #entry.swatch, 1),
+				BackgroundColor3 = color,
+				BorderSizePixel = 0,
+				Parent = preview,
+			})
+		end
+	else
+		UICreate("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = entry.icon,
+			TextSize = 28,
+			Font = Theme.Font,
+			Parent = preview,
+		})
+	end
+
+	UICreate("TextLabel", {
+		Position = UDim2.fromOffset(66, 10),
+		Size = UDim2.new(1, -180, 0, 20),
+		BackgroundTransparency = 1,
+		Text = entry.name,
+		Font = Theme.Font,
+		TextSize = 15,
+		TextColor3 = locked and Theme.TextSecondary or Theme.TextPrimary,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = card,
+	})
+	UICreate("TextLabel", {
+		Position = UDim2.fromOffset(66, 32),
+		Size = UDim2.new(1, -180, 0, 18),
+		BackgroundTransparency = 1,
+		Text = `{rank and rank.name or "Gray"} rank · {kind == "theme" and "awning theme" or "booth effect"}`,
+		Font = Theme.FontRegular,
+		TextSize = 12,
+		TextColor3 = accent,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = card,
+	})
+
+	local label, color, action
+	if equipped then
+		label, color = "Equipped", Theme.Success
+		action = function()
+			Net.get(RemoteNames.Events.RequestBoothStyle):FireServer("unequip", kind, entry.id)
+		end
+	elseif owned and not locked then
+		label, color = "Equip", Theme.Accent
+		action = function()
+			Net.get(RemoteNames.Events.RequestBoothStyle):FireServer("equip", kind, entry.id)
+		end
+	elseif locked then
+		label, color = `🔒 {rank and rank.name or "Higher"}`, Theme.Background
+	else
+		label = `💰 {formatNumber(entry.price)}`
+		color = state.tokens >= entry.price and TOKEN_COLOR or Theme.Background
+		action = function()
+			Net.get(RemoteNames.Events.RequestBoothStyle):FireServer("buy", kind, entry.id)
+		end
+	end
+	local button = UICreate("TextButton", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(100, 38),
+		BackgroundColor3 = color,
+		Text = label,
+		TextScaled = true,
+		Font = Theme.Font,
+		TextColor3 = if color == Theme.Background then Theme.TextSecondary else Theme.Background,
+		Parent = card,
+	}, {
+		UICreate("UICorner", { CornerRadius = UDim.new(0, 8) }),
+		UICreate("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
+	}) :: TextButton
+	if action then
+		button.Activated:Connect(action)
+	end
+end
+
+local function renderBooth()
+	sectionHeader("AWNING THEMES · shown to everyone in the server", 1)
+	for i, theme in BoothConfig.Themes do
+		boothCard("theme", theme, 1 + i)
+	end
+	sectionHeader("BOOTH EFFECTS", 100)
+	for i, effect in BoothConfig.Effects do
+		boothCard("effect", effect, 100 + i)
+	end
+end
+
 local function render()
 	for _, child in list:GetChildren() do
-		if child:IsA("Frame") then
+		if child:IsA("Frame") or child:IsA("TextLabel") then
 			child:Destroy()
 		end
+	end
+	if currentTab == "booth" then
+		renderBooth()
 	end
 	local order = 0
 	for _, item in ItemConfig.Items do
@@ -231,9 +377,9 @@ local function build()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	for i, spec in { { "shop", "💰 Shop" }, { "gamepass", "💎 Gamepasses" }, { "owned", "🎒 My Items" } } do
+	for i, spec in { { "shop", "💰 Shop" }, { "booth", "🏪 Booth" }, { "gamepass", "💎 Passes" }, { "owned", "🎒 Mine" } } do
 		local b = UICreate("TextButton", {
-			Size = UDim2.new(1 / 3, -4, 1, 0),
+			Size = UDim2.new(1 / 4, -5, 1, 0),
 			LayoutOrder = i,
 			Text = spec[2],
 			Font = Theme.Font,
@@ -299,6 +445,10 @@ end
 
 function ItemsController.start()
 	build()
+	Net.get(RemoteNames.Events.BoothStyleUpdated).OnClientEvent:Connect(function(payload: BoothState)
+		booth = payload
+		render()
+	end)
 	Net.get(RemoteNames.Events.ItemsUpdated).OnClientEvent:Connect(function(payload: State)
 		state = payload
 		render()

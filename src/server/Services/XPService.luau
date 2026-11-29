@@ -98,6 +98,14 @@ local FIXED_RATE_SOURCES = {
 
 -- The combined multiplier a grant from `source` would receive right now. Exposed so
 -- UIs (and the HUD popup) can show players exactly what their climb is worth.
+-- Server-wide multipliers from services XPService can't require without a cycle (e.g.
+-- HypeService). Each provider returns its current multiplier (1 when inactive).
+local multiplierProviders: { () -> number } = {}
+
+function XPService.addMultiplierProvider(provider: () -> number)
+	table.insert(multiplierProviders, provider)
+end
+
 function XPService.getMultiplierFor(player: Player, source: string): number
 	local profile = PlayerDataService.get(player)
 	local vipMultiplier = VIPService.getMultiplier(player)
@@ -105,7 +113,11 @@ function XPService.getMultiplierFor(player: Player, source: string): number
 		return vipMultiplier
 	end
 	local rank = RankConfig.getRankForXp(profile and profile.xp or 0)
-	return rank.xpMultiplier * currentWorldMultiplier * vipMultiplier * ServerBoostService.getMultiplier()
+	local extra = 1
+	for _, provider in multiplierProviders do
+		extra *= provider()
+	end
+	return rank.xpMultiplier * currentWorldMultiplier * vipMultiplier * ServerBoostService.getMultiplier() * extra
 end
 
 function XPService.getWorldMultiplier(): number

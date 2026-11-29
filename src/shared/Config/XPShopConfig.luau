@@ -21,12 +21,12 @@ export type XPShopItem = {
 local XPShopConfig = {}
 
 XPShopConfig.Items = {
-	{ productId = 0, name = "Starter XP Pack", robuxPrice = 99, xpAmount = 2500, accentColor = Color3.fromRGB(90, 200, 120) },
-	{ productId = 0, name = "Booster XP Pack", robuxPrice = 249, xpAmount = 6750, accentColor = Color3.fromRGB(60, 140, 230) },
+	{ productId = 3737444783, name = "Starter XP Pack", robuxPrice = 99, xpAmount = 2500, accentColor = Color3.fromRGB(90, 200, 120) },
+	{ productId = 3737444861, name = "Booster XP Pack", robuxPrice = 249, xpAmount = 6750, accentColor = Color3.fromRGB(60, 140, 230) },
 	{ productId = 0, name = "Surge XP Pack", robuxPrice = 499, xpAmount = 14750, accentColor = Color3.fromRGB(160, 90, 220) },
-	{ productId = 0, name = "Vault XP Pack", robuxPrice = 999, xpAmount = 32000, accentColor = Color3.fromRGB(230, 190, 60) },
+	{ productId = 3737445506, name = "Vault XP Pack", robuxPrice = 999, xpAmount = 32000, accentColor = Color3.fromRGB(230, 190, 60) },
 	{
-		productId = 0,
+		productId = 3737445573,
 		name = "Empire XP Pack",
 		robuxPrice = 2500,
 		xpAmount = 85000,

@@ -114,6 +114,60 @@ def patch_item_config(item_to_pass_id: dict):
     print(f"Patched item Game Pass ids into {ITEM_CONFIG_PATH}")
 
 
+
+import time
+
+
+def _find(lookup, name):
+    """Listing lags creation by a few seconds, so look a few times before giving up."""
+    if not lookup:
+        return None
+    for attempt in range(5):
+        found = lookup(name)
+        if found:
+            return found
+        time.sleep(3)
+    return None
+
+
+class _Existing:
+    def __init__(self, item_id):
+        self.id = item_id
+
+
+def _create(create_fn, icon_path: str, lookup=None, **kwargs):
+    """Creates an item, surviving two Open Cloud quirks seen in Nov 2026:
+    - a request can time out (5xx) after the item WAS created, and the client's retry
+      then fails with 400 "validation errors" because the name is taken. So after any
+      error we look the item up by name and adopt it instead of creating a duplicate.
+    - icon uploads can be rejected with 400; then we create without an icon (set it on
+      Creator Hub later - the id doesn't change)."""
+    name = kwargs["name"]
+    try:
+        with open(icon_path, "rb") as icon_file:
+            return create_fn(icon_file=icon_file, **kwargs)
+    except Exception as error:  # noqa: BLE001
+        existing_id = _find(lookup, name)
+        if existing_id:
+            print(f"  \"{name}\" was created despite an error response (id {existing_id}).")
+            return _Existing(existing_id)
+        if getattr(error, "status_code", None) != 400:
+            raise
+        print(f"  Icon upload rejected ({error}); creating \"{name}\" without an icon.")
+    try:
+        return create_fn(**kwargs)
+    except Exception as error:  # noqa: BLE001
+        existing_id = _find(lookup, name)
+        if existing_id:
+            return _Existing(existing_id)
+        if "already exists" in str(error):
+            # Created, but Roblox's listing hasn't caught up yet. Leave its id unset
+            # (0) for now; re-running this script later picks it up by name.
+            print(f"  WARNING: \"{name}\" exists but isn't listed yet - re-run later to fill its id.")
+            return _Existing(0)
+        raise
+
+
 def main():
     api_key = os.environ.get("ROBLOX_API_KEY")
     universe_id = os.environ.get("ROBLOX_UNIVERSE_ID")
@@ -157,13 +211,14 @@ def main():
             continue
 
         icon_path = os.path.join(ICONS_DIR, f"{item['key']}.png")
-        with open(icon_path, "rb") as icon_file:
-            product = experience.create_developer_product(
-                name=item["name"],
-                description=item["description"],
-                price_in_robux=item["price_in_robux"],
-                icon_file=icon_file,
-            )
+        product = _create(
+            experience.create_developer_product,
+            icon_path,
+            lookup=lambda n: {p.name: p.id for p in experience.list_developer_products()}.get(n),
+            name=item["name"],
+            description=item["description"],
+            price_in_robux=item["price_in_robux"],
+        )
         print(f"Created \"{item['name']}\" -> id {product.id}")
         xp_shop_ids[item["name"]] = product.id
 
@@ -172,13 +227,14 @@ def main():
         print(f"Already exists: \"{VIP_GAMEPASS['name']}\" (id {vip_id}) - skipping creation.")
     else:
         icon_path = os.path.join(ICONS_DIR, f"{VIP_GAMEPASS['key']}.png")
-        with open(icon_path, "rb") as icon_file:
-            gamepass = experience.create_game_pass(
-                name=VIP_GAMEPASS["name"],
-                description=VIP_GAMEPASS["description"],
-                price_in_robux=VIP_GAMEPASS["price_in_robux"],
-                icon_file=icon_file,
-            )
+        gamepass = _create(
+            experience.create_game_pass,
+            icon_path,
+            lookup=lambda n: {p.name: p.id for p in experience.list_game_passes()}.get(n),
+            name=VIP_GAMEPASS["name"],
+            description=VIP_GAMEPASS["description"],
+            price_in_robux=VIP_GAMEPASS["price_in_robux"],
+        )
         vip_id = gamepass.id
         print(f"Created \"{VIP_GAMEPASS['name']}\" -> id {vip_id}")
 
@@ -187,13 +243,14 @@ def main():
         print(f"Already exists: \"{SERVER_BOOST_PRODUCT['name']}\" (id {boost_id}) - skipping creation.")
     else:
         icon_path = os.path.join(ICONS_DIR, f"{SERVER_BOOST_PRODUCT['key']}.png")
-        with open(icon_path, "rb") as icon_file:
-            boost_product = experience.create_developer_product(
-                name=SERVER_BOOST_PRODUCT["name"],
-                description=SERVER_BOOST_PRODUCT["description"],
-                price_in_robux=SERVER_BOOST_PRODUCT["price_in_robux"],
-                icon_file=icon_file,
-            )
+        boost_product = _create(
+            experience.create_developer_product,
+            icon_path,
+            lookup=lambda n: {p.name: p.id for p in experience.list_developer_products()}.get(n),
+            name=SERVER_BOOST_PRODUCT["name"],
+            description=SERVER_BOOST_PRODUCT["description"],
+            price_in_robux=SERVER_BOOST_PRODUCT["price_in_robux"],
+        )
         boost_id = boost_product.id
         print(f"Created \"{SERVER_BOOST_PRODUCT['name']}\" -> id {boost_id}")
 
@@ -204,13 +261,14 @@ def main():
             print(f"Already exists: \"{item['name']}\" (id {existing_passes[item['name']]}) - skipping creation.")
             continue
         icon_path = os.path.join(ICONS_DIR, f"{item['key']}.png")
-        with open(icon_path, "rb") as icon_file:
-            gamepass = experience.create_game_pass(
-                name=item["name"],
-                description=item["description"],
-                price_in_robux=item["price_in_robux"],
-                icon_file=icon_file,
-            )
+        gamepass = _create(
+            experience.create_game_pass,
+            icon_path,
+            lookup=lambda n: {p.name: p.id for p in experience.list_game_passes()}.get(n),
+            name=item["name"],
+            description=item["description"],
+            price_in_robux=item["price_in_robux"],
+        )
         item_pass_ids[item["item_id"]] = gamepass.id
         print(f"Created \"{item['name']}\" -> id {gamepass.id}")
 

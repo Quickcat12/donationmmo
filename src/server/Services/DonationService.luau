@@ -22,6 +22,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local XPService = require(script.Parent.XPService)
 local QuestService = require(script.Parent.QuestService)
 local StandService = require(script.Parent.StandService)
+local HypeService = require(script.Parent.HypeService)
 
 local DonationService = {}
 
@@ -183,6 +184,7 @@ local function onReportGamepassDonation(donor: Player, receiverUserId: unknown, 
 	receiverProfile.receivedCount += 1
 	receiverProfile.stand.totalReceived += robuxPrice
 
+	HypeService.addDonation(robuxPrice, donor.Name)
 	StandService.refreshRaisedDisplay(receiver)
 	XPService.refreshDonationStats(donor)
 	XPService.refreshDonationStats(receiver)

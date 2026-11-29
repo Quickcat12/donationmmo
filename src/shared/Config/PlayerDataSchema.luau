@@ -61,6 +61,10 @@ export type PlayerProfile = {
 	tokens: number, -- lobby-shop currency, earned alongside XP (ItemService)
 	ownedItems: { [string]: boolean }, -- shop items bought with Tokens (Game Pass items are checked live)
 	equippedTrail: string?,
+	boothThemes: { [string]: boolean }, -- owned booth themes (BoothConfig)
+	boothEffects: { [string]: boolean },
+	boothTheme: string?,
+	boothEffect: string?,
 }
 
 local PlayerDataSchema = {}
@@ -109,6 +113,10 @@ PlayerDataSchema.Default = {
 	tokens = 0,
 	ownedItems = {},
 	equippedTrail = nil,
+	boothThemes = {},
+	boothEffects = {},
+	boothTheme = nil,
+	boothEffect = nil,
 } :: PlayerProfile
 
 PlayerDataSchema.ProfileStoreName = "PlayerData_v1"

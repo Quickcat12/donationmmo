@@ -24,7 +24,14 @@ local XPService = require(script.Parent.XPService)
 
 local STAND_TAG = "DonationStand"
 
+local Signal = require(Shared.Util.Signal)
+
 local StandService = {}
+
+-- (player) after a booth is assigned; (stand) after one is freed. BoothStyleService
+-- uses these to dress and undress booths.
+StandService.StandAssigned = Signal.new()
+StandService.StandReleased = Signal.new()
 
 local standByOwner: { [Player]: Model } = {}
 
@@ -60,10 +67,9 @@ local function updateStandVisual(stand: Model, ownerName: string?, tierOrder: nu
 	if podium then
 		podium.Color = rank.color
 		podium.Material = materialForTier(clampedTier)
-		-- Stands grow with tier (bigger footprint), height stays put so it never sinks
-		-- into or floats off the floor.
-		local growth = (clampedTier - 1) * 0.6
-		podium.Size = Vector3.new(6 + growth, 3, 6 + growth)
+		-- The counter keeps its built shape; rank shows through color, material, the
+		-- glow ring and the Gold+ canopy. (Resizing it used to turn island counters
+		-- into 6x6 blocks.)
 	end
 
 	local tierRing = stand:FindFirstChild("TierRing") :: BasePart?
@@ -145,6 +151,7 @@ local function assignStand(player: Player)
 	updateRaisedLabel(stand, profile and profile.stand.totalReceived or 0)
 
 	standByOwner[player] = stand
+	StandService.StandAssigned:Fire(player)
 end
 
 local function releaseStand(player: Player)
@@ -156,6 +163,7 @@ local function releaseStand(player: Player)
 		updateStandVisual(stand, nil, 1)
 		updateRaisedLabel(stand, nil)
 		standByOwner[player] = nil
+		StandService.StandReleased:Fire(stand)
 	end
 end
 

@@ -923,7 +923,7 @@ local function buildBooth(parent: Instance, index: number, standCf: CFrame)
 		for _, side in { -1, 1 } do
 			for _, depth in { -3, 4 } do
 				part({
-					Name = "Post",
+					Name = "Wood",
 					Size = Vector3.new(0.6, 9, 0.6),
 					CFrame = standCf * CFrame.new(side * 5, 4.8, depth),
 					Material = Enum.Material.Wood,
@@ -933,7 +933,7 @@ local function buildBooth(parent: Instance, index: number, standCf: CFrame)
 			end
 		end
 		part({
-			Name = "BackWall",
+			Name = "WoodDark",
 			Size = Vector3.new(10, 5, 0.4),
 			CFrame = standCf * CFrame.new(0, 3.1, 4.2),
 			Material = Enum.Material.WoodPlanks,
@@ -942,8 +942,9 @@ local function buildBooth(parent: Instance, index: number, standCf: CFrame)
 		})
 		-- Striped canvas awning, tilted down toward the front.
 		for stripe = 0, 5 do
+			-- Named by role so booth themes (BoothConfig) can re-skin them.
 			part({
-				Name = "Awning",
+				Name = stripe % 2 == 0 and "Canvas" or "Stripe",
 				Size = Vector3.new(11.6 / 6, 0.2, 9.6),
 				CFrame = standCf * CFrame.new(-5.8 + (stripe + 0.5) * 11.6 / 6, 9.6, 0.4) * CFrame.Angles(math.rad(-12), 0, 0),
 				Material = Enum.Material.Fabric,

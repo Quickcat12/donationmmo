@@ -32,6 +32,13 @@ local levelLabel: TextLabel
 local rankLabel: TextLabel
 local multiplierLabel: TextLabel
 local dutyLabel: TextLabel
+local hypeFrame: Frame
+local hypeFill: Frame
+local hypeLabel: TextLabel
+local HYPE_COLOR = Color3.fromRGB(255, 150, 60)
+type HypeState = { points: number, goal: number, activeUntil: number, multiplier: number, now: number }
+local hype: HypeState? = nil
+local hypeClockOffset = 0 -- server os.time() minus local os.time()
 
 local function formatNumber(n: number): string
 	local s = tostring(math.floor(n))
@@ -157,6 +164,35 @@ local function build()
 	}, { UICreate("UICorner", { CornerRadius = UDim.new(1, 0) }) }) :: TextLabel
 
 	-- The bar is designed at 1080p; on a landscape phone it scales down with the dock.
+	-- Server Hype meter (HypeService): a shared bar the whole server fills.
+	hypeFrame = UICreate("Frame", {
+		Name = "HypeBar",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 1, 32),
+		Size = UDim2.fromOffset(330, 20),
+		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 0.25,
+		Visible = false,
+		Parent = container,
+	}, { UICreate("UICorner", { CornerRadius = UDim.new(1, 0) }) }) :: Frame
+	hypeFill = UICreate("Frame", {
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = HYPE_COLOR,
+		BackgroundTransparency = 0.35,
+		Parent = hypeFrame,
+	}, { UICreate("UICorner", { CornerRadius = UDim.new(1, 0) }) }) :: Frame
+	hypeLabel = UICreate("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		Font = Theme.Font,
+		TextSize = 12,
+		TextColor3 = Theme.TextPrimary,
+		TextStrokeTransparency = 0.6,
+		ZIndex = 2,
+		Parent = hypeFrame,
+	}) :: TextLabel
+
 	Dock.autoScale(container :: Frame, 0.62)
 end
 
@@ -201,6 +237,24 @@ local function onSessionTick(payload: { secondsLeft: number, onDuty: boolean, ca
 	end
 end
 
+local function renderHype()
+	if not hype then
+		return
+	end
+	local state = hype
+	hypeFrame.Visible = true
+	local remaining = state.activeUntil - (os.time() + hypeClockOffset)
+	if remaining > 0 then
+		hypeFill.Size = UDim2.fromScale(1, 1)
+		hypeFill.BackgroundColor3 = Color3.fromRGB(255, 110, 60)
+		hypeLabel.Text = string.format("🚂 HYPE TRAIN · %.1fx XP for everyone · %d:%02d", state.multiplier, remaining // 60, remaining % 60)
+	else
+		hypeFill.BackgroundColor3 = HYPE_COLOR
+		TweenService:Create(hypeFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(state.points / state.goal, 0, 1), 1) }):Play()
+		hypeLabel.Text = `🔥 Server Hype {math.floor(state.points)}/{state.goal} · fill it for {state.multiplier}x XP`
+	end
+end
+
 function HUDController.start()
 	build()
 	refresh()
@@ -211,6 +265,18 @@ function HUDController.start()
 		State.update(payload)
 	end)
 	Net.get(RemoteNames.Events.SessionRewardTick).OnClientEvent:Connect(onSessionTick)
+	Net.get(RemoteNames.Events.HypeUpdated).OnClientEvent:Connect(function(payload: HypeState)
+		hype = payload
+		hypeClockOffset = payload.now - os.time()
+		renderHype()
+	end)
+	-- The train's countdown ticks client-side between server updates.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			renderHype()
+		end
+	end)
 end
 
 return HUDController

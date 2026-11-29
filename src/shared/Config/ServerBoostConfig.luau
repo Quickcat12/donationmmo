@@ -13,7 +13,7 @@
 
 local ServerBoostConfig = {}
 
-ServerBoostConfig.ProductId = 0 -- filled in by scripts/monetization/create_products.py
+ServerBoostConfig.ProductId = 3737445626 -- filled in by scripts/monetization/create_products.py
 ServerBoostConfig.Name = "Server XP Blessing"
 ServerBoostConfig.PriceInRobux = 499
 ServerBoostConfig.Multiplier = 2.0

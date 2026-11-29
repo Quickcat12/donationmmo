@@ -37,6 +37,9 @@ export type RemoteName =
 	| "ItemsUpdated"
 	| "RequestBuyItem"
 	| "RequestEquipTrail"
+	| "RequestBoothStyle"
+	| "BoothStyleUpdated"
+	| "HypeUpdated"
 
 local RemoteNames = {
 	Events = {
@@ -71,6 +74,9 @@ local RemoteNames = {
 		AdminResult = "AdminResult",
 		ItemsUpdated = "ItemsUpdated", -- server -> client, { tokens, owned, equippedTrail, worldOrder }
 		RequestBuyItem = "RequestBuyItem", -- client -> server, buy a shop item (Tokens) or prompt its Game Pass
+		RequestBoothStyle = "RequestBoothStyle", -- client -> server, (action "buy"|"equip"|"unequip", kind "theme"|"effect", id)
+		BoothStyleUpdated = "BoothStyleUpdated", -- server -> client, owned/equipped booth themes and effects
+		HypeUpdated = "HypeUpdated", -- server -> all clients, Server Hype meter { points, goal, activeUntil, multiplier }
 		RequestEquipTrail = "RequestEquipTrail", -- client -> server, equip an owned trail ("" = none) -- server -> client, success/failure text for the admin panel
 		SessionRewardTick = "SessionRewardTick", -- server -> client, next playtime payout timing + whether the player is on booth duty
 		DiscoverGamepassesResult = "DiscoverGamepassesResult", -- server -> client, the discovered list (or an error reason)
