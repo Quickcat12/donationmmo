@@ -45,6 +45,9 @@ export type Style = {
 	plazaRadius: number,
 	-- Imported Blender props are re-skinned per world by role name.
 	roleLooks: { [string]: RoleLook },
+	-- Land shades for this class (sky-island preview ground patches; also mirrored in
+	-- terrainColors for the real world) - every class must be recognisable at a glance.
+	land: { Color3 },
 	-- Dressing
 	decor: string, -- "palms" | "columns" | "crystals" | "orbs"
 	features: { [string]: boolean },
@@ -105,6 +108,7 @@ local GRAY: Style = {
 	trimMaterial = M.Slate,
 	plazaRadius = 60,
 	roleLooks = {},
+	land = { rgb(104, 132, 70), rgb(92, 120, 62), rgb(120, 140, 80) },
 	decor = "palms",
 	features = {},
 }
@@ -137,6 +141,7 @@ local GRAY_OUTSKIRTS = derive({
 	sunRays = 0.09,
 	palette = { canvas = rgb(214, 200, 176), canvasStripe = rgb(140, 112, 84) },
 	features = { extraRocks = true },
+	land = { rgb(150, 150, 144), rgb(130, 128, 122), rgb(165, 160, 150) },
 })
 
 local GREEN_DISTRICT = derive({
@@ -174,6 +179,7 @@ local GREEN_DISTRICT = derive({
 		Fronds = { material = M.SmoothPlastic, color = rgb(70, 140, 56) },
 	},
 	features = { hedges = true, flowers = true },
+	land = { rgb(70, 165, 70), rgb(55, 145, 60), rgb(110, 190, 90) },
 })
 
 local GREEN_HARBOR = derive({
@@ -210,6 +216,7 @@ local GREEN_HARBOR = derive({
 		Red = { material = M.Concrete, color = rgb(46, 140, 130) },
 	},
 	features = { hedges = true, extraBoats = true },
+	land = { rgb(80, 160, 110), rgb(60, 140, 100), rgb(120, 190, 140) },
 })
 
 local BLUE_HEIGHTS = derive({
@@ -223,7 +230,8 @@ local BLUE_HEIGHTS = derive({
 	bloom = { intensity = 0.7, size = 28, threshold = 1.4 },
 	grade = { saturation = 0.12, contrast = 0.1, tint = rgb(244, 250, 255) },
 	terrainColors = {
-		[M.Grass] = rgb(80, 132, 82),
+		[M.Grass] = rgb(78, 138, 170),
+		[M.LeafyGrass] = rgb(64, 120, 160),
 		[M.Pavement] = rgb(120, 132, 150),
 	},
 	pathMaterial = M.Pavement,
@@ -254,6 +262,7 @@ local BLUE_HEIGHTS = derive({
 		Red = { material = M.Concrete, color = rgb(40, 82, 160) },
 	},
 	features = { hedges = true, accentStrips = true },
+	land = { rgb(80, 140, 190), rgb(60, 115, 170), rgb(120, 170, 215) },
 })
 
 local PURPLE_GARDENS = derive({
@@ -268,8 +277,8 @@ local PURPLE_GARDENS = derive({
 	grade = { saturation = 0.16, contrast = 0.08, tint = rgb(255, 242, 252) },
 	sunRays = 0.12,
 	terrainColors = {
-		[M.Grass] = rgb(76, 122, 70),
-		[M.LeafyGrass] = rgb(96, 110, 70),
+		[M.Grass] = rgb(132, 96, 178),
+		[M.LeafyGrass] = rgb(110, 80, 165),
 		[M.Pavement] = rgb(206, 194, 214),
 	},
 	pathMaterial = M.Pavement,
@@ -301,6 +310,7 @@ local PURPLE_GARDENS = derive({
 		Fronds = { material = M.SmoothPlastic, color = rgb(90, 140, 80) },
 	},
 	features = { hedges = true, flowers = true, colonnade = false },
+	land = { rgb(150, 105, 200), rgb(125, 80, 180), rgb(190, 150, 230) },
 })
 
 local GOLD_QUARTER = derive({
@@ -315,9 +325,11 @@ local GOLD_QUARTER = derive({
 	grade = { saturation = 0.12, contrast = 0.1, tint = rgb(255, 246, 228) },
 	sunRays = 0.14,
 	terrainColors = {
-		[M.Grass] = rgb(70, 112, 60),
-		[M.LeafyGrass] = rgb(62, 104, 54),
-		[M.Sand] = rgb(236, 226, 200),
+		[M.Grass] = rgb(214, 172, 66),
+		[M.LeafyGrass] = rgb(196, 152, 52),
+		[M.Sand] = rgb(242, 216, 140),
+		[M.Rock] = rgb(168, 126, 46),
+		[M.Ground] = rgb(184, 142, 60),
 		[M.Pavement] = rgb(236, 232, 224),
 	},
 	pathMaterial = M.Pavement,
@@ -333,6 +345,9 @@ local GOLD_QUARTER = derive({
 		stone = rgb(232, 228, 220),
 		stoneDark = rgb(206, 170, 80),
 		accent = rgb(230, 190, 60),
+		rock = rgb(170, 128, 48),
+		leaf = rgb(225, 185, 70),
+		trunk = rgb(190, 150, 60),
 	},
 	paving = M.Marble,
 	pavingColor = rgb(244, 242, 236),
@@ -355,6 +370,7 @@ local GOLD_QUARTER = derive({
 	},
 	decor = "columns",
 	features = { hedges = true, colonnade = true },
+	land = { rgb(232, 192, 82), rgb(206, 160, 56), rgb(248, 220, 130) },
 })
 
 local DIAMOND_REALM = derive({
@@ -371,8 +387,8 @@ local DIAMOND_REALM = derive({
 	cloudCover = 0.4,
 	cloudColor = rgb(170, 200, 230),
 	terrainColors = {
-		[M.Grass] = rgb(60, 110, 100),
-		[M.LeafyGrass] = rgb(54, 100, 96),
+		[M.Grass] = rgb(150, 215, 236),
+		[M.LeafyGrass] = rgb(120, 195, 225),
 		[M.Sand] = rgb(226, 238, 244),
 		[M.Rock] = rgb(150, 176, 196),
 		[M.Pavement] = rgb(200, 226, 236),
@@ -391,6 +407,8 @@ local DIAMOND_REALM = derive({
 		stone = rgb(190, 220, 236),
 		stoneDark = rgb(90, 180, 210),
 		accent = rgb(90, 210, 230),
+		rock = rgb(120, 175, 205),
+		leaf = rgb(150, 220, 240),
 	},
 	paving = M.Glass,
 	pavingColor = rgb(200, 232, 244),
@@ -414,6 +432,7 @@ local DIAMOND_REALM = derive({
 	},
 	decor = "crystals",
 	features = { crystals = true, accentStrips = true },
+	land = { rgb(185, 232, 250), rgb(140, 205, 235), rgb(220, 245, 255) },
 })
 
 local CELESTIAL_SUMMIT = derive({
@@ -431,12 +450,12 @@ local CELESTIAL_SUMMIT = derive({
 	cloudColor = rgb(200, 170, 240),
 	floating = true,
 	terrainColors = {
-		[M.Grass] = rgb(110, 150, 120),
-		[M.LeafyGrass] = rgb(140, 120, 170),
+		[M.Grass] = rgb(232, 218, 250),
+		[M.LeafyGrass] = rgb(214, 192, 245),
 		[M.Rock] = rgb(150, 136, 176),
 		[M.Pavement] = rgb(244, 236, 250),
 		[M.Salt] = rgb(250, 244, 255),
-		[M.Sand] = rgb(222, 212, 238), -- cloud-pale shore, not beach tan
+		[M.Sand] = rgb(222, 212, 238),
 	},
 	pathMaterial = M.Salt,
 	palette = {
@@ -474,6 +493,7 @@ local CELESTIAL_SUMMIT = derive({
 	},
 	decor = "orbs",
 	features = { monument = true, floatingRocks = true, colonnade = true },
+	land = { rgb(250, 240, 255), rgb(225, 205, 250), rgb(240, 225, 255) },
 })
 
 local CELESTIAL_APEX = derive({
@@ -525,6 +545,7 @@ local CELESTIAL_APEX = derive({
 	},
 	decor = "orbs",
 	features = { monument = true, floatingRocks = true, colonnade = true },
+	land = { rgb(255, 248, 240), rgb(250, 225, 200), rgb(255, 236, 250) },
 })
 
 local WorldStyles = {}

@@ -36,7 +36,7 @@ local function showBanner(payload: BigDonationPayload)
 	local banner = UICreate("Frame", {
 		Name = "BigDonationBanner",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 130),
+		Position = UDim2.new(0.5, 0, 0.2, 0),
 		Size = UDim2.fromOffset(460, 56),
 		BackgroundColor3 = Theme.Panel,
 		BackgroundTransparency = 1,

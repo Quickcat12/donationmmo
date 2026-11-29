@@ -108,7 +108,8 @@ local function startCountdownChip(multiplier: number, durationSeconds: number)
 	local chip = UICreate("TextLabel", {
 		Name = "ServerBoostChip",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 74),
+		-- Status lane directly under the HUD block (bar + booth duty + hype).
+		Position = UDim2.new(0.5, 0, 0, 132),
 		Size = UDim2.fromOffset(160, 26),
 		BackgroundColor3 = Theme.Accent,
 		Font = Theme.Font,

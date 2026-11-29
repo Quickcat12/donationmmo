@@ -65,17 +65,19 @@ local function build()
 	})
 
 	popupLayer = UICreate("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 104),
-		Size = UDim2.fromOffset(360, 160),
+		-- Lane: lower-middle, above the dock and hotbar (the HUD owns the top).
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -230),
+		Size = UDim2.fromOffset(360, 140),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}) :: Frame
 
 	toastStack = UICreate("Frame", {
+		-- Lane: just above the dock row.
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -110),
-		Size = UDim2.fromOffset(460, 220),
+		Position = UDim2.new(0.5, 0, 1, -160),
+		Size = UDim2.fromOffset(460, 120),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, {

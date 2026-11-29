@@ -219,8 +219,17 @@ local function buildIsland(parent: Instance, world: WorldConfig.WorldInfo, cente
 	if not style.floating or world.order % 2 == 0 then
 		buildWaterfall(island, center, radius, world.order * 1.3, Color3.fromRGB(120, 200, 230))
 	end
-	-- Ground and plaza, in the world's own materials.
-	disc(island, CFrame.new(center), 3, radius * 2, Enum.Material.Grass, style.terrainColors[Enum.Material.Grass] or p.leaf)
+	-- Ground in the class's land shades (all gold for Gold, crystal for Diamond...),
+	-- broken into overlapping patches so it reads as terrain, not a coloured plate.
+	local land = style.land
+	disc(island, CFrame.new(center), 3, radius * 2, Enum.Material.Grass, land[1])
+	local patchRng = Random.new(world.order * 31)
+	for i = 1, 7 do
+		local a = patchRng:NextNumber(0, math.pi * 2)
+		local r = radius * patchRng:NextNumber(0.2, 0.7)
+		disc(island, CFrame.new(center + Vector3.new(math.cos(a) * r, 0.08 + i * 0.01, math.sin(a) * r)), 3, radius * patchRng:NextNumber(0.35, 0.6),
+			Enum.Material.Grass, land[(i % #land) + 1])
+	end
 	disc(island, CFrame.new(center + Vector3.new(0, 1.7, 0)), 0.6, radius * 1.3, style.paving, style.pavingColor)
 	local rim = disc(island, CFrame.new(center + Vector3.new(0, 2.05, 0)), 0.2, radius * 1.34, Enum.Material.Neon, p.accent)
 	rim.Transparency = 0.2
@@ -348,10 +357,12 @@ function SkyLadder.build(parent: Instance, current: WorldConfig.WorldInfo, porta
 		step += 1
 		-- A gentle spiral up and away behind the portal: each class higher and further
 		-- than the last, so the climb literally reads bottom-to-top.
-		local angle = math.rad(-90 + (step % 2 == 0 and 1 or -1) * (12 + step * 6))
-		local distance = 330 + step * 120
-		local height = 110 + step * 95
-		local radius = 34 + step * 4
+		-- Each world is visibly bigger than the one before (x1.22 per step): the
+		-- next world looks small and close, the ones beyond loom larger and larger.
+		local radius = 24 * 1.22 ^ (step - 1)
+		local angle = math.rad(-90 + (step % 2 == 0 and 1 or -1) * (10 + step * 5))
+		local distance = 300 + step * 115 + radius * 1.6
+		local height = 100 + step * 100 + radius * 0.6
 		local center = Vector3.new(math.cos(angle) * distance, height, math.sin(angle) * distance)
 		local island = buildIsland(folder, world, center, radius)
 

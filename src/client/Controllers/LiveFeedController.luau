@@ -43,7 +43,7 @@ local function showEvent(payload: { title: string, subtitle: string, color: Colo
 	eventSound:Play()
 	local banner = UICreate("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.36),
+		Position = UDim2.fromScale(0.5, 0.3),
 		Size = UDim2.fromOffset(560, 104),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.1,
@@ -177,14 +177,16 @@ function LiveFeedController.start()
 		DisplayOrder = 25,
 		Parent = player:WaitForChild("PlayerGui"),
 	}) :: ScreenGui
+	-- News lane (top-left, under Roblox's menu buttons): donations and arrivals.
 	feedStack = UICreate("Frame", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 70),
-		Size = UDim2.fromOffset(380, 200),
+		Name = "NewsStack",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0, 12, 0, 64),
+		Size = UDim2.fromOffset(340, 220),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, {
-		UICreate("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right }),
+		UICreate("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left }),
 	}) :: Frame
 	Dock.autoScale(feedStack)
 

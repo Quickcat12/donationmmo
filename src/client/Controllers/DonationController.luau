@@ -103,8 +103,8 @@ local function openDonationMenu(receiverUserId: number, receiverName: string, ga
 
 	local closeButton = UICreate("TextButton", {
 		Name = "CloseButton",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 1, -40),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -160),
 		Size = UDim2.fromOffset(120, 32),
 		BackgroundColor3 = Theme.Background,
 		Text = "Cancel",

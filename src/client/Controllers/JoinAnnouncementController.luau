@@ -25,26 +25,27 @@ local function getHud(): ScreenGui
 		or (UICreate("ScreenGui", { Name = "HUD", ResetOnSpawn = false, Parent = playerGui }) :: ScreenGui)
 end
 
-local function getStack(hud: ScreenGui): Frame
-	local existing = hud:FindFirstChild("JoinAnnouncementStack") :: Frame?
-	if existing then
-		return existing
+-- Arrivals and promotions share the top-left news lane with the donation feed
+-- (LiveFeedController), so status messages never stack over the HUD.
+local function getStack(_hud: ScreenGui): Frame
+	local playerGui = player:WaitForChild("PlayerGui")
+	local live = playerGui:FindFirstChild("LiveFeed")
+	local stack = live and live:FindFirstChild("NewsStack")
+	if stack and stack:IsA("Frame") then
+		return stack
 	end
-
-	return UICreate("Frame", {
-		Name = "JoinAnnouncementStack",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 132),
-		Size = UDim2.fromOffset(420, 300),
-		BackgroundTransparency = 1,
-		Parent = hud,
-	}, {
-		UICreate("UIListLayout", {
-			Padding = UDim.new(0, 6),
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	}) :: Frame
+	local fallback = playerGui:FindFirstChild("NewsFallback")
+	if not fallback then
+		fallback = UICreate("ScreenGui", { Name = "NewsFallback", ResetOnSpawn = false, Parent = playerGui })
+		UICreate("Frame", {
+			Name = "NewsStack",
+			Position = UDim2.new(0, 12, 0, 64),
+			Size = UDim2.fromOffset(340, 220),
+			BackgroundTransparency = 1,
+			Parent = fallback,
+		}, { UICreate("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	end
+	return (fallback :: Instance):FindFirstChild("NewsStack") :: Frame
 end
 
 local function showAnnouncement(payload: JoinAnnouncement, verb: string?)
@@ -56,7 +57,7 @@ local function showAnnouncement(payload: JoinAnnouncement, verb: string?)
 	local stack = getStack(hud)
 
 	local card = UICreate("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 32),
+		Size = UDim2.new(1, 0, 0, 30),
 		BackgroundColor3 = Theme.Panel,
 		BackgroundTransparency = 1,
 		Text = verb == "promoted" and `[{string.upper(payload.rankName)}] {payload.name} was promoted to {payload.rankName}!`

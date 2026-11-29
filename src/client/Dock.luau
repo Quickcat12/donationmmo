@@ -162,28 +162,135 @@ function Dock.closeAll(except: GuiObject?)
 	end
 end
 
--- Registers a panel so it participates in "one open at a time" and scales on mobile.
+------------------------------------------------------------------------------------
+-- Modal windows
+--
+-- Every menu opens as a modal window: a dimmed backdrop over the whole screen, the
+-- window centred and scaled to fit, and everything underneath (HUD, dock, hotbar)
+-- hidden until it closes. Windows are laid out landscape-wide (most screens are wider
+-- than tall), so lists stretch sideways instead of being squeezed into a tall column.
+------------------------------------------------------------------------------------
+
+local StarterGui = game:GetService("StarterGui")
+
+local MODAL_MIN_WIDTH = 640
+local MODAL_MIN_HEIGHT = 440
+local MODAL_MARGIN = 24
+
+local modalGui: ScreenGui? = nil
+local backdrop: TextButton? = nil
+local modalScales: { [GuiObject]: UIScale } = {}
+
+local function ensureModalGui(): ScreenGui
+	if modalGui then
+		return modalGui
+	end
+	local screen = UICreate("ScreenGui", {
+		Name = "Modal",
+		ResetOnSpawn = false,
+		DisplayOrder = 60,
+		IgnoreGuiInset = true,
+		Parent = player:WaitForChild("PlayerGui"),
+	}) :: ScreenGui
+	local dim = UICreate("TextButton", {
+		Name = "Backdrop",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(8, 8, 14),
+		BackgroundTransparency = 0.35,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+		Parent = screen,
+	}) :: TextButton
+	-- Tapping outside the window closes it.
+	dim.Activated:Connect(function()
+		Dock.closeAll(nil)
+	end)
+	modalGui = screen
+	backdrop = dim
+	return screen
+end
+
+local function fitModal(panel: GuiObject)
+	local scale = modalScales[panel]
+	local camera = Workspace.CurrentCamera
+	if not scale or not camera then
+		return
+	end
+	local viewport = camera.ViewportSize
+	local size = panel.Size
+	local w, h = size.X.Offset, size.Y.Offset
+	scale.Scale = math.clamp(
+		math.min((viewport.X - MODAL_MARGIN * 2) / w, (viewport.Y - MODAL_MARGIN * 2) / h),
+		0.4,
+		1.2
+	)
+end
+
+local function anyOpen(): boolean
+	for _, panel in panels do
+		if panel.Visible then
+			return true
+		end
+	end
+	return false
+end
+
+-- Shows/hides everything that would otherwise sit under or over an open window.
+local function setUnderlayVisible(visible: boolean)
+	local playerGui = player:FindFirstChild("PlayerGui")
+	if playerGui then
+		for _, name in { "HUD", "Dock", "DailyStreak" } do
+			local gui = playerGui:FindFirstChild(name)
+			if gui and gui:IsA("ScreenGui") then
+				gui.Enabled = visible
+			end
+		end
+	end
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, visible)
+	end)
+	if backdrop then
+		backdrop.Visible = not visible
+	end
+end
+
+-- Registers a panel as a modal window ("one open at a time", fits every screen).
 function Dock.registerPanel(panel: GuiObject)
 	if table.find(panels, panel) then
 		return
 	end
 	table.insert(panels, panel)
-	Dock.autoScale(panel, 0, true)
-	-- Centre in the space between the HUD and the dock rather than the whole screen.
+	local screen = ensureModalGui()
+
+	-- Landscape-wide design size; the UIScale then fits it to the actual screen.
+	local w = math.max(panel.Size.X.Offset, MODAL_MIN_WIDTH)
+	local h = math.max(panel.Size.Y.Offset, MODAL_MIN_HEIGHT)
+	panel.Size = UDim2.fromOffset(w, h)
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.new(0.5, 0, 0.5, (TOP_RESERVED - BOTTOM_RESERVED) / 2)
-	-- Every panel gets the same big close button: on a phone there's no Escape key and
-	-- reaching back to the rail to close is awkward.
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.ZIndex = 2
+	panel.Parent = screen
+	local existing = panel:FindFirstChild("ResponsiveScale")
+	if existing then
+		existing:Destroy()
+	end
+	local scale = Instance.new("UIScale")
+	scale.Name = "ModalScale"
+	scale.Parent = panel
+	modalScales[panel] = scale
+	fitModal(panel)
+
 	if not panel:FindFirstChild("DockClose") then
 		local close = UICreate("TextButton", {
 			Name = "DockClose",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -6, 0, 6),
-			Size = UDim2.fromOffset(40, 40),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 10),
+			Size = UDim2.fromOffset(38, 38),
 			BackgroundColor3 = Theme.Danger,
 			Text = "X",
 			Font = Theme.Font,
-			TextSize = 20,
+			TextSize = 18,
 			TextColor3 = Color3.fromRGB(255, 255, 255),
 			ZIndex = 20,
 			Parent = panel,
@@ -195,9 +302,16 @@ function Dock.registerPanel(panel: GuiObject)
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
 			Dock.closeAll(panel)
-			refreshScale()
+			fitModal(panel)
 		end
+		setUnderlayVisible(not anyOpen())
 	end)
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			fitModal(panel)
+		end)
+	end
 end
 
 function Dock.toggle(panel: GuiObject)
