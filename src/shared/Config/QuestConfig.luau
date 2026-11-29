@@ -41,6 +41,13 @@ QuestConfig.DailyQuests = {
 		xpReward = 350,
 	},
 	{
+		id = "daily_duels_2",
+		tag = "duel_win",
+		description = "Win 2 arena duels",
+		goalCount = 2,
+		xpReward = 300,
+	},
+	{
 		id = "daily_spin",
 		tag = "spin",
 		description = "Spin the wheel",

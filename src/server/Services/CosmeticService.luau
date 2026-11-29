@@ -79,7 +79,9 @@ local function buildOverhead(player: Player, character: Model)
 
 	-- Hide the default nameplate/health bar - our BillboardGui below is the only one shown.
 	humanoid.NameDisplayDistance = 0
-	humanoid.HealthDisplayDistance = 0
+	-- Health only drops in Duel Arenas, so the bar only ever shows mid-duel.
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+	humanoid.HealthDisplayDistance = 60
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "RankNameplate"

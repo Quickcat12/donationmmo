@@ -36,6 +36,7 @@ local BoothStyleService = require(Services.BoothStyleService)
 local HypeService = require(Services.HypeService)
 local ServerBoardService = require(Services.ServerBoardService)
 local FunService = require(Services.FunService)
+local DuelService = require(Services.DuelService)
 local PlayerDataService = require(Services.PlayerDataService)
 
 -- Must run before StandService.start(), which scans for already-placed stands.
@@ -65,6 +66,7 @@ BoothStyleService.start()
 HypeService.start()
 ServerBoardService.start()
 FunService.start()
+DuelService.start()
 
 -- Must start last: fires DataLoaded for every current/joining player, and every other
 -- service above needs to already be listening for that signal.

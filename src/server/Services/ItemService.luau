@@ -13,6 +13,7 @@
 --   toy     - Activated plays an effect (confetti, money burst, jetpack thrust...)
 --   trail   - not a Tool; equipped from the Items panel and saved in the profile
 
+local CollectionService = game:GetService("CollectionService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -113,7 +114,15 @@ local function cloneModel(item: ItemInfo): Model?
 		return nil
 	end
 	local model = template:Clone()
-	local skin = RESKINS[item.id]
+	type Look = { material: Enum.Material, color: Color3, transparency: number? }
+	local skin: { [string]: Look } = table.clone(RESKINS[item.id] or {})
+	-- Weapon tiers share one mesh; blade and edge colours come from ItemConfig.
+	if item.bladeColor then
+		skin.Blade = { material = Enum.Material.Metal, color = item.bladeColor }
+	end
+	if item.glowColor then
+		skin.Glow = { material = Enum.Material.Neon, color = item.glowColor }
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = false
@@ -121,7 +130,7 @@ local function cloneModel(item: ItemInfo): Model?
 			part.CanTouch = false
 			part.CanQuery = false
 			part.Massless = true
-			local look = skin and skin[part.Name]
+			local look = skin[part.Name]
 			if look then
 				part.Material = look.material
 				part.Color = look.color
@@ -387,6 +396,13 @@ local function buildTool(player: Player, item: ItemInfo): Tool
 		tool.RequiresHandle = false
 	else
 		makeHandle(tool, item)
+	end
+
+	if item.kind == "weapon" then
+		-- Blades are modelled pointing up from the grip; hold them forward-up like a sword.
+		tool.Grip = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+		CollectionService:AddTag(tool, "DuelWeapon") -- DuelService owns the swing
+		return tool
 	end
 
 	if item.kind == "vehicle" then
