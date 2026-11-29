@@ -401,15 +401,42 @@ local function sculptorBeat(payload: { [string]: any }, guardActors: { Actor })
 	end
 end
 
+-- Hides/shows the local character (inside the ship during flight).
+local function setHidden(hidden: boolean)
+	local c = player.Character
+	if not c then
+		return
+	end
+	for _, d in c:GetDescendants() do
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			(d :: any).LocalTransparencyModifier = if hidden then 1 else 0
+		end
+	end
+end
+
+local function hideActor(a: Actor?)
+	if not a then
+		return
+	end
+	for _, d in a.clone:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Transparency = 1
+		elseif d:IsA("Decal") then
+			d.Transparency = 1
+		end
+	end
+end
+
 local function depart(payload: { [string]: any })
-	local ship = payload.ship :: Model?
-	if not ship then
+	local realShip = payload.ship :: Model?
+	if not realShip then
 		return
 	end
 	playing = true
 	local shipCf = payload.shipCf :: CFrame
-	local gz = payload.gangwayZ :: number
-	local deckY = payload.deckY :: number
+	local hatch = payload.hatch :: Vector3
+	local foot = payload.rampFoot :: Vector3
+	local padY = payload.padY :: number
 	local color = (payload.rankColor :: Color3?) or Theme.Accent
 	setCinematic(true)
 	-- Keeps the screen black through the teleport into the next island.
@@ -420,7 +447,7 @@ local function depart(payload: { [string]: any })
 				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.new(0.8, 0, 0, 44),
 				BackgroundTransparency = 1,
-				Text = `Sailing to {payload.worldName}…`,
+				Text = `Flying to {payload.worldName}…`,
 				TextScaled = true,
 				Font = Enum.Font.GothamBlack,
 				TextColor3 = color,
@@ -430,6 +457,10 @@ local function depart(payload: { [string]: any })
 	pcall(function()
 		TeleportService:SetTeleportGui(teleportGui)
 	end)
+	-- Local stand-ins: the ship and the guards move only on this screen.
+	local shipActor = actor(realShip)
+	local ship = if shipActor then shipActor.clone else realShip
+	ship:PivotTo(shipCf)
 	local guards: { Actor } = {}
 	for _, g in ((payload.guards or {}) :: { Model }) do
 		local a = actor(g)
@@ -438,74 +469,74 @@ local function depart(payload: { [string]: any })
 		end
 	end
 
-	local deckSpot = Vector3.new(shipCf.Position.X, deckY + 3.6, gz - 2)
-	local camFrom = Vector3.new(-12, deckY + 7, gz - 20)
-	task.spawn(shot, camFrom, function()
+	-- Walk past Colloway to the ramp; the guards fall in beside you.
+	task.spawn(shot, Vector3.new(foot.X - 22, padY + 8, foot.Z + 26), function()
 		local r = rootPart()
-		return r and r.Position or deckSpot
-	end, 4.6, Vector3.new(-6, deckY + 9, gz - 14))
-	task.spawn(function()
-		task.wait(0.6)
-		if guards[1] then
-			walkActor(guards[1], Vector3.new(15, 0, gz - 1.2), 13)
-			walkActor(guards[1], Vector3.new(shipCf.Position.X - 2, 0, gz - 5), 13)
-		end
-	end)
-	task.spawn(function()
-		task.wait(1.1)
-		if guards[2] then
-			walkActor(guards[2], Vector3.new(15, 0, gz + 1.2), 13)
-			walkActor(guards[2], Vector3.new(shipCf.Position.X - 2, 0, gz + 2), 13)
-		end
-	end)
-	walkPlayer(Vector3.new(3, deckY + 3, gz), 3)
-	walkPlayer(Vector3.new(18.5, deckY + 3, gz), 2.5)
-	walkPlayer(deckSpot, 1.5)
+		return r and r.Position or foot
+	end, 5.2, Vector3.new(foot.X - 14, padY + 10, foot.Z + 18))
+	for i, g in guards do
+		task.spawn(function()
+			task.wait(0.3 * i)
+			walkActor(g, foot + Vector3.new(-2, 0, if i == 1 then -3.2 else 3.2), 12)
+		end)
+	end
+	walkPlayer(foot + Vector3.new(-1, 3, 0), 4)
+	walkPlayer(hatch + Vector3.new(-0.8, 3, 0), 3)
+	walkPlayer(hatch + Vector3.new(3, 3, 0), 1)
+	-- Through the hatch: you're aboard.
+	setHidden(true)
+	local root = rootPart()
+	local rel = shipCf:ToObjectSpace(CFrame.new(shipCf.Position + Vector3.new(0, 4, -10)))
+	local stopRide = ride(ship, { { model = nil, rel = rel } })
+	for _, g in guards do
+		task.spawn(function()
+			walkActor(g, hatch, 10)
+			hideActor(g)
+		end)
+	end
+	local _ = root
 	task.wait(0.6)
 
-	-- Everyone aboard rides the ship from here.
-	local riders: { { model: Model?, rel: CFrame } } = {}
-	local root = rootPart()
-	local face = CFrame.lookAt(deckSpot, deckSpot + Vector3.new(0, 0, 1))
-	table.insert(riders, { model = nil, rel = shipCf:ToObjectSpace(if root then CFrame.lookAt(root.Position, root.Position + Vector3.new(0, 0, 1)) else face) })
-	for _, g in guards do
-		table.insert(riders, { model = g.clone, rel = shipCf:ToObjectSpace(g.clone:GetPivot()) })
-	end
-	local stopRide = ride(ship, riders)
-
+	-- Engines up, lift off, swing about and blast out over the sea.
 	setEngines(ship, 0.6)
-	task.spawn(shot, Vector3.new(4, deckY + 2, gz + 26), function()
-		return ship:GetPivot().Position + Vector3.new(0, 3, 0)
-	end, 2.2)
+	task.spawn(shot, Vector3.new(foot.X - 30, padY + 6, shipCf.Position.Z - 40), function()
+		return ship:GetPivot().Position + Vector3.new(0, 4, 0)
+	end, 2.4)
 	fly(ship, 2.2, function(t)
-		return shipCf * CFrame.new(0, 18 * t, -6 * t) * CFrame.Angles(math.rad(6) * t, 0, 0)
+		return shipCf * CFrame.new(0, 22 * t, 0) * CFrame.Angles(math.rad(-4) * t, 0, 0)
 	end)
 	setEngines(ship, 1)
 	local lifted = ship:GetPivot()
-	task.spawn(shot, Vector3.new(-14, deckY + 10, gz - 30), function()
+	task.spawn(shot, Vector3.new(shipCf.Position.X - 50, padY + 30, shipCf.Position.Z + 10), function()
 		return ship:GetPivot().Position
-	end, 3.6, Vector3.new(-10, deckY + 16, gz - 10))
-	task.spawn(function()
-		task.wait(2.4)
-		fadeBlack(0, 1, `Sailing to {payload.worldName}…`, color)
+	end, 2.2)
+	fly(ship, 2, function(t)
+		return lifted * CFrame.new(0, 10 * t, 0) * CFrame.Angles(0, math.pi * t, 0)
 	end)
-	fly(ship, 3.6, function(t)
-		return lifted * CFrame.new(0, 70 * t * t, -560 * t * t)
+	local turned = ship:GetPivot()
+	task.spawn(shot, Vector3.new(shipCf.Position.X - 20, padY + 28, shipCf.Position.Z + 30), function()
+		return ship:GetPivot().Position
+	end, 3.4, Vector3.new(shipCf.Position.X - 10, padY + 40, shipCf.Position.Z + 60))
+	task.spawn(function()
+		task.wait(2.2)
+		fadeBlack(0, 1, `Flying to {payload.worldName}…`, color)
+	end)
+	fly(ship, 3.4, function(t)
+		return turned * CFrame.new(0, 90 * t * t, -900 * t * t) * CFrame.Angles(math.rad(10) * t, 0, 0)
 	end, Enum.EasingStyle.Quad)
 
 	stopRide()
-	-- Park the character safely on the pier in case the launch fails.
+	setHidden(false)
+	-- Park the character safely on the pad in case the launch fails.
 	local parked = rootPart()
 	if parked then
-		parked.CFrame = CFrame.new(3, deckY + 3, gz)
+		parked.CFrame = CFrame.new(foot + Vector3.new(-6, 3, 0))
 	end
 	for _, g in guards do
 		release(g)
 	end
-	setEngines(ship, 0)
-	ship:PivotTo(shipCf)
+	release(shipActor)
 	playing = false
-	-- If no teleport or arrival comes (failed launch), give the player their game back.
 	task.delay(18, function()
 		if not playing and blackout.BackgroundTransparency < 0.5 then
 			fadeBlack(1, 0.6)
@@ -515,107 +546,100 @@ local function depart(payload: { [string]: any })
 end
 
 local function arrive(payload: { [string]: any })
-	local ship = payload.ship :: Model?
-	if not ship then
+	local realShip = payload.ship :: Model?
+	if not realShip then
 		fadeBlack(1, 0.5)
 		setCinematic(false)
 		return
 	end
 	playing = true
 	local shipCf = payload.shipCf :: CFrame
+	local hatch = payload.hatch :: Vector3
+	local foot = payload.rampFoot :: Vector3
+	local padY = payload.padY :: number
 	local color = (payload.rankColor :: Color3?) or Theme.Accent
 	if blackout.BackgroundTransparency > 0.5 then
 		fadeBlack(0, 0.2, `Arriving at {payload.worldName}…`, color)
 	end
 	setCinematic(true)
-	local arriving = TeleportService:GetArrivingTeleportGui()
-	if arriving then
-		arriving:Destroy()
+	local arrivingGui = TeleportService:GetArrivingTeleportGui()
+	if arrivingGui then
+		arrivingGui:Destroy()
 	end
+	local shipActor = actor(realShip)
+	local ship = if shipActor then shipActor.clone else realShip
 	local guards: { Actor } = {}
 	for _, g in ((payload.guards or {}) :: { Model }) do
 		local a = actor(g)
 		if a then
 			table.insert(guards, a)
+			hideActor(a)
 		end
 	end
 
-	-- Riders on deck (relative to the docked ship).
-	local dockedDeck = shipCf * CFrame.new(0, 3.3, 4)
-	local riders: { { model: Model?, rel: CFrame } } = {
-		{ model = nil, rel = shipCf:ToObjectSpace(CFrame.lookAt(dockedDeck.Position, dockedDeck.Position + Vector3.new(-1, 0, 0))) },
-	}
-	for i, g in guards do
-		local spot = shipCf * CFrame.new(if i == 1 then -2 else 2, 3.1, 7)
-		table.insert(riders, { model = g.clone, rel = shipCf:ToObjectSpace(CFrame.lookAt(spot.Position, spot.Position + Vector3.new(-1, 0, 0))) })
-	end
-	local far = CFrame.lookAt(shipCf.Position + Vector3.new(0, 90, 620), shipCf.Position + Vector3.new(0, 20, 48))
-	local near = CFrame.lookAt(shipCf.Position + Vector3.new(0, 20, 48), shipCf.Position + Vector3.new(0, 14, -60))
+	-- In from the sea, high and fast, bow first; then a slow vertical settle over the pad.
+	setHidden(true)
+	local rel = shipCf:ToObjectSpace(CFrame.new(shipCf.Position + Vector3.new(0, 4, -10)))
+	local far = CFrame.lookAt(shipCf.Position + Vector3.new(60, 220, 1100), shipCf.Position + Vector3.new(0, 40, 0))
+	local above = CFrame.new(shipCf.Position + Vector3.new(0, 40, 0)) * (shipCf - shipCf.Position)
 	ship:PivotTo(far)
-	local stopRide = ride(ship, riders)
+	local stopRide = ride(ship, { { model = nil, rel = rel } })
 	setEngines(ship, 1)
-
-	task.spawn(shot, shipCf.Position + Vector3.new(-30, 16, -70), function()
+	task.spawn(shot, Vector3.new(shipCf.Position.X - 60, padY + 14, shipCf.Position.Z - 70), function()
 		return ship:GetPivot().Position
-	end, 4.6, shipCf.Position + Vector3.new(-26, 12, -40))
+	end, 5, Vector3.new(shipCf.Position.X - 45, padY + 10, shipCf.Position.Z - 50))
 	fadeBlack(1, 0.8)
 	fly(ship, 4.2, function(t)
-		local p = far.Position:Lerp(near.Position, t)
-		return CFrame.lookAt(p, p + far.LookVector)
+		local p = far.Position:Lerp(above.Position, t)
+		local look = far.Rotation:Lerp(above.Rotation, math.clamp(t * 1.4 - 0.4, 0, 1))
+		return CFrame.new(p) * look
 	end, Enum.EasingStyle.Quad)
-	-- Turn about and settle into the dock, bow back out to sea.
 	setEngines(ship, 0.5)
-	task.spawn(shot, shipCf.Position + Vector3.new(-26, 9, 10), function()
-		return ship:GetPivot().Position + Vector3.new(0, 2, 0)
-	end, 2.8)
-	fly(ship, 2.6, function(t)
-		local p = near.Position:Lerp(shipCf.Position, t)
-		local yaw = math.pi * t
-		return CFrame.new(p) * near.Rotation * CFrame.Angles(0, yaw, 0)
+	task.spawn(shot, Vector3.new(foot.X - 26, padY + 8, foot.Z + 24), function()
+		return ship:GetPivot().Position + Vector3.new(0, 4, 0)
+	end, 2.6)
+	fly(ship, 2.4, function(t)
+		return above:Lerp(shipCf, t)
 	end)
 	ship:PivotTo(shipCf)
 	setEngines(ship, 0)
 	stopRide()
-	task.wait(0.3)
 
-	-- Off the ship: guards lead, you follow down the gangway onto the pier.
-	local gz = shipCf.Position.Z + 6
-	task.spawn(shot, Vector3.new(-8, 9, gz + 16), function()
+	-- Out of the hatch and down the ramp; the guards lead you to the Sculptor.
+	local root = rootPart()
+	if root then
+		root.CFrame = CFrame.lookAt(hatch + Vector3.new(1.5, 3, 0), hatch + Vector3.new(-10, 3, 0))
+	end
+	setHidden(false)
+	for i, g in guards do
+		g.clone:PivotTo(CFrame.lookAt(hatch + Vector3.new(0, 3.2, if i == 1 then -1.2 else 1.2), foot + Vector3.new(0, 3.2, 0)))
+		for _, d in g.clone:GetDescendants() do
+			if (d:IsA("BasePart") and d.Name ~= "HumanoidRootPart") or d:IsA("Decal") then
+				(d :: any).Transparency = 0
+			end
+		end
+	end
+	local spot = payload.sculptorSpot :: CFrame?
+	task.spawn(shot, Vector3.new(foot.X - 20, padY + 7, foot.Z - 18), function()
 		local r = rootPart()
-		return r and r.Position or shipCf.Position
-	end, 3.2)
+		return r and r.Position or foot
+	end, 4.5, Vector3.new(foot.X - 30, padY + 8, foot.Z - 10))
 	for i, g in guards do
 		task.spawn(function()
-			task.wait(i * 0.25)
-			walkActor(g, Vector3.new(16, 0, gz + (if i == 1 then -1.2 else 1.2)), 13)
-			walkActor(g, Vector3.new(2, 0, gz + (if i == 1 then -1.2 else 1.2)), 13)
+			task.wait(0.2 * i)
+			walkActor(g, foot + Vector3.new(-3, 0, if i == 1 then -2 else 2), 11)
+			if spot then
+				walkActor(g, (spot * CFrame.new(if i == 1 then -3.5 else 3.5, 0, 2.5)).Position, 11)
+			end
 		end)
 	end
-	walkPlayer(Vector3.new(18, 6, gz), 2.5)
-	walkPlayer(Vector3.new(4, 6, gz), 2)
-	fadeBlack(0, 0.4)
-
-	-- Cut: the escort reaches the harbor road, just short of the Sculptor.
-	local spot = payload.sculptorSpot :: CFrame?
-	if spot then
-		local start = spot * CFrame.new(0, 0, 9)
-		local root = rootPart()
-		if root then
-			root.CFrame = CFrame.lookAt(start.Position + Vector3.new(0, 2, 0), spot.Position + Vector3.new(0, 2, 0))
-		end
-		for i, g in guards do
-			g.clone:PivotTo(start * CFrame.new(if i == 1 then -3 else 3, 0.1, 2.5))
-		end
-		for i, g in guards do
-			task.spawn(walkActor, g, (spot * CFrame.new(if i == 1 then -3.5 else 3.5, 0, 2)).Position, 9)
-		end
-	end
-	fadeBlack(1, 0.5)
+	walkPlayer(foot + Vector3.new(-2, 3, 0), 3)
 	sculptorBeat(payload, guards)
 	task.wait(0.6)
 	for _, g in guards do
 		release(g)
 	end
+	release(shipActor)
 	setCinematic(false)
 	playing = false
 end

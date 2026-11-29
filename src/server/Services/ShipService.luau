@@ -31,14 +31,21 @@ local QuestService = require(script.Parent.QuestService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkinService = require(script.Parent.SkinService)
 local WorldStyles = require(script.Parent.Parent.World.WorldStyles)
+local NpcBuilder = require(script.Parent.Parent.World.NpcBuilder)
 
 local ShipService = {}
 
 -- Layout (matches IslandBuilder's pier: deck top Y 3.1, x -6..6, z 214..318).
-local DECK_Y = 3.1
-local SHIP_CF = CFrame.new(25, DECK_Y + 0.3, 292) * CFrame.Angles(0, math.pi, 0) -- bow out to sea (+Z)
-local GANGWAY_Z = 298
-local DEPART_SECONDS = 13
+-- The Skyport: a landing pad at the island's south-east edge, by the harbor road. The
+-- Torch Ship (a luxury interceptor) hovers over it, bow toward the island, boarding
+-- hatch on its west flank with a ramp down to the pad.
+local PAD_Y = 5.5 -- pad top (ground level)
+local PAD_CENTER = Vector3.new(70, PAD_Y, 200)
+local PAD_SIZE = Vector3.new(70, 12, 100)
+local SHIP_CF = CFrame.new(70, PAD_Y + 8, 200) -- belly 8 studs over the pad, bow -Z
+local HATCH = Vector3.new(64.2, PAD_Y + 9.2, 190) -- hatch sill (west flank)
+local RAMP_FOOT = Vector3.new(50, PAD_Y, 190)
+local DEPART_SECONDS = 14
 
 local actors: {
 	ship: Model?,
@@ -69,39 +76,109 @@ local function part(props: { [string]: any }): Part
 	return p
 end
 
--- Primitive Torch Ship, used until the Blender TorchShip is imported into ItemAssets.
+-- Primitive Torch Ship (jet silhouette), used until the Blender TorchShip is imported
+-- into ItemAssets. Same pivot and orientation: belly at the pivot, bow toward -Z,
+-- hatch on the -X flank at z = -10.
 local function primitiveShip(): Model
 	local model = Instance.new("Model")
 	model.Name = "TorchShip"
 	local ivory, gold = Color3.fromRGB(240, 236, 228), Color3.fromRGB(225, 180, 70)
-	local hull = part({ Name = "Hull", Size = Vector3.new(11, 4, 40), CFrame = CFrame.new(0, -2.2, 0), Material = Enum.Material.SmoothPlastic, Color = ivory, Parent = model })
-	part({ Name = "Hull", Size = Vector3.new(8, 3, 8), CFrame = CFrame.new(0, -2, -22) * CFrame.Angles(0, math.rad(45), 0), Material = Enum.Material.SmoothPlastic, Color = ivory, Parent = model })
-	part({ Name = "Deck", Size = Vector3.new(9, 0.3, 30), CFrame = CFrame.new(0, 0.15, -2), Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(110, 80, 55), Parent = model })
-	part({ Name = "Deck", Size = Vector3.new(8, 4, 8), CFrame = CFrame.new(0, 2.2, 13), Material = Enum.Material.SmoothPlastic, Color = ivory, Parent = model })
-	part({ Name = "Glass", Size = Vector3.new(7.6, 2.4, 0.3), CFrame = CFrame.new(0, 2.6, 8.9), Material = Enum.Material.Glass, Color = Color3.fromRGB(150, 200, 240), Transparency = 0.35, Parent = model })
+	local body = part({ Name = "Hull", Size = Vector3.new(11, 8.5, 60), CFrame = CFrame.new(0, 4.25, 4), Material = Enum.Material.SmoothPlastic, Color = ivory, Parent = model })
+	part({ Name = "Hull", Shape = Enum.PartType.Ball, Size = Vector3.new(11, 8.5, 22), CFrame = CFrame.new(0, 4.25, -26), Material = Enum.Material.SmoothPlastic, Color = ivory, Parent = model })
+	part({ Name = "Glass", Size = Vector3.new(5.5, 3.5, 16), CFrame = CFrame.new(0, 8.6, -20), Material = Enum.Material.Glass, Color = Color3.fromRGB(150, 200, 240), Transparency = 0.3, Parent = model })
 	for side = -1, 1, 2 do
-		part({ Name = "Trim", Size = Vector3.new(0.4, 0.4, 40), CFrame = CFrame.new(side * 5.6, 0.1, 0), Material = Enum.Material.Foil, Color = gold, Parent = model })
-		part({ Name = "Hull", Size = Vector3.new(7, 0.5, 9), CFrame = CFrame.new(side * 8.5, -0.8, 7) * CFrame.Angles(0, side * 0.35, 0), Material = Enum.Material.SmoothPlastic, Color = ivory, Parent = model })
-		local engine = part({ Name = "Engine", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 3.4, 3.4), CFrame = CFrame.new(side * 2.6, -0.8, 21.5) * CFrame.Angles(0, math.rad(90), 0), Material = Enum.Material.Metal, Color = Color3.fromRGB(50, 52, 60), Parent = model })
-		part({ Name = "Glow", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 2.6, 2.6), CFrame = engine.CFrame * CFrame.new(-2.05, 0, 0), Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 160, 80), Parent = model })
+		part({ Name = "Hull", Size = Vector3.new(24, 0.9, 16), CFrame = CFrame.new(side * 15, 2.8, 18) * CFrame.Angles(0, side * 0.45, 0), Material = Enum.Material.SmoothPlastic, Color = ivory, Parent = model })
+		part({ Name = "Trim", Size = Vector3.new(24, 0.5, 0.6), CFrame = CFrame.new(side * 15, 3.3, 10.5) * CFrame.Angles(0, side * 0.45, 0), Material = Enum.Material.Foil, Color = gold, Parent = model })
+		part({ Name = "Hull", Size = Vector3.new(0.6, 10, 9), CFrame = CFrame.new(side * 3.4, 12, 33) * CFrame.Angles(0, 0, side * -0.35), Material = Enum.Material.SmoothPlastic, Color = ivory, Parent = model })
+		part({ Name = "Trim", Size = Vector3.new(0.5, 0.5, 58), CFrame = CFrame.new(side * 5.6, 4.6, 4), Material = Enum.Material.Foil, Color = gold, Parent = model })
 	end
-	part({ Name = "Trim", Size = Vector3.new(0.6, 0.6, 5), CFrame = CFrame.new(0, 0.2, -24), Material = Enum.Material.Foil, Color = gold, Parent = model })
-	model.PrimaryPart = hull
+	for _, x in { -5, 0, 5 } do
+		local engine = part({ Name = "Engine", Shape = Enum.PartType.Cylinder, Size = Vector3.new(8, 4.4, 4.4), CFrame = CFrame.new(x, 4.25, 36) * CFrame.Angles(0, math.rad(90), 0), Material = Enum.Material.Metal, Color = Color3.fromRGB(50, 52, 60), Parent = model })
+		part({ Name = "Glow", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 3.4, 3.4), CFrame = engine.CFrame * CFrame.new(-4.1, 0, 0), Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 160, 80), Parent = model })
+	end
+	part({ Name = "Hatch", Size = Vector3.new(0.4, 6.2, 5), CFrame = CFrame.new(-5.6, 4.25, -10), Material = Enum.Material.Metal, Color = Color3.fromRGB(70, 64, 58), Parent = model })
+	model.PrimaryPart = body
 	model.WorldPivot = CFrame.new(0, 0, 0)
-	-- The primitive is modelled bow toward -Z like the Blender one.
 	return model
+end
+
+local function buildSkyport(parent: Instance, style: any)
+	local folder = Instance.new("Folder")
+	folder.Name = "Skyport"
+	folder.Parent = parent
+	local palette = style.palette
+	local accent = palette.accent :: Color3
+	part({ Name = "Pad", Size = PAD_SIZE, CFrame = CFrame.new(PAD_CENTER - Vector3.new(0, PAD_SIZE.Y / 2, 0)), Material = Enum.Material.Concrete, Color = (palette.stoneLight or palette.stone) :: Color3, Parent = folder })
+	part({ Name = "PadTrim", Size = PAD_SIZE + Vector3.new(1.2, -11.6, 1.2), CFrame = CFrame.new(PAD_CENTER - Vector3.new(0, 0.3, 0)), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 62, 70), Parent = folder })
+	-- Landing ring and centre sigil under the ship.
+	for _, d in { 46, 44 } do
+		part({ Name = if d == 46 then "LandingRing" else "LandingRingInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, d, d), CFrame = CFrame.new(PAD_CENTER + Vector3.new(0, 0.06 + (46 - d) * 0.005, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = if d == 46 then Enum.Material.Neon else Enum.Material.Concrete, Color = if d == 46 then accent else (palette.stoneLight or palette.stone) :: Color3, CanCollide = false, Parent = folder })
+	end
+	for k = 0, 3 do
+		part({ Name = "Chevron", Size = Vector3.new(1.2, 0.1, 8), CFrame = CFrame.new(PAD_CENTER + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, k * math.pi / 2 + math.pi / 4, 0) * CFrame.new(0, 0, -14), Material = Enum.Material.Neon, Color = accent, CanCollide = false, Parent = folder })
+	end
+	-- Edge lights around the pad.
+	for x = -1, 1, 2 do
+		for z = PAD_CENTER.Z - PAD_SIZE.Z / 2 + 5, PAD_CENTER.Z + PAD_SIZE.Z / 2 - 5, 10 do
+			local light = part({ Name = "EdgeLight", Size = Vector3.new(1, 0.3, 1), CFrame = CFrame.new(PAD_CENTER.X + x * (PAD_SIZE.X / 2 - 1), PAD_Y + 0.15, z), Material = Enum.Material.Neon, Color = accent, CanCollide = false, Parent = folder })
+			light.CastShadow = false
+		end
+	end
+	-- Beacon towers on the seaward corners.
+	for _, corner in { Vector3.new(PAD_CENTER.X + 31, PAD_Y, PAD_CENTER.Z - 46), Vector3.new(PAD_CENTER.X + 31, PAD_Y, PAD_CENTER.Z + 46) } do
+		part({ Name = "BeaconTower", Size = Vector3.new(2, 24, 2), CFrame = CFrame.new(corner + Vector3.new(0, 12, 0)), Material = Enum.Material.Metal, Color = Color3.fromRGB(70, 72, 80), Parent = folder })
+		local beacon = part({ Name = "Beacon", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.6, 2.6), CFrame = CFrame.new(corner + Vector3.new(0, 25, 0)), Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 70, 70), Parent = folder })
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 80, 80)
+		light.Range = 30
+		light.Parent = beacon
+	end
+	-- Walkway from the harbor road.
+	part({ Name = "Walkway", Size = Vector3.new(28, 1, 10), CFrame = CFrame.new(21, PAD_Y - 0.5, 206), Material = Enum.Material.Concrete, Color = (palette.stoneLight or palette.stone) :: Color3, Parent = folder })
+	-- Boarding ramp from the pad up to the hatch.
+	local rise = HATCH.Y - RAMP_FOOT.Y
+	local run = HATCH.X - RAMP_FOOT.X
+	local length = math.sqrt(rise * rise + run * run)
+	local mid = (HATCH + RAMP_FOOT) / 2
+	local ramp = part({ Name = "BoardingRamp", Size = Vector3.new(length, 0.6, 5), CFrame = CFrame.new(mid) * CFrame.Angles(0, 0, math.atan2(rise, run)), Material = Enum.Material.DiamondPlate, Color = Color3.fromRGB(150, 150, 158), Parent = folder })
+	for side = -1, 1, 2 do
+		part({ Name = "RampRail", Size = Vector3.new(length, 0.25, 0.25), CFrame = ramp.CFrame * CFrame.new(0, 2.4, side * 2.4), Material = Enum.Material.Foil, Color = Color3.fromRGB(225, 180, 70), CanCollide = false, Parent = folder })
+	end
+	-- Sign by the walkway.
+	local post = part({ Name = "SkyportSign", Size = Vector3.new(1, 12, 1), CFrame = CFrame.new(37, PAD_Y + 6, 212), Material = Enum.Material.Metal, Color = Color3.fromRGB(70, 72, 80), Parent = folder })
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromScale(18, 4)
+	board.StudsOffset = Vector3.new(0, 8, 0)
+	board.MaxDistance = 220
+	board.LightInfluence = 0
+	board.Parent = post
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.RichText = true
+	label.Text = `<b>🚀 SKYPORT</b>\n<font size="16">Captain Colloway flies you to the next island</font>`
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.4)
+	label.TextStrokeTransparency = 0.3
+	label.Parent = board
+	-- Cargo crates.
+	for i = 0, 4 do
+		part({ Name = "Crate", Size = Vector3.new(4, 4, 4), CFrame = CFrame.new(98 - (i % 2) * 4.2, PAD_Y + 2 + (if i == 4 then 4 else 0), 236 - (i // 2) * 4.2) * CFrame.Angles(0, i * 0.2, 0), Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(140, 105, 70), Parent = folder })
+	end
 end
 
 local function buildShip(parent: Instance): Model
 	local assets = ServerStorage:FindFirstChild("ItemAssets")
 	local template = assets and assets:FindFirstChild("TorchShip")
 	local ship: Model
-	if template and template:IsA("Model") then
+	-- Only the jet-shaped asset fits the Skyport; the older boat-shaped import has no Hatch.
+	if template and template:IsA("Model") and template:FindFirstChild("Hatch") then
 		ship = template:Clone()
 		for _, d in ship:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
-				d.CanCollide = d.Name == "Deck" or d.Name == "Hull"
+				d.CanCollide = d.Name == "Hull"
 				d.CanQuery = true
 				d.Massless = false
 			end
@@ -121,101 +198,30 @@ local function buildShip(parent: Instance): Model
 			light.Parent = glow
 		end
 	end
-	-- Gangway from the pier's rail gap to the ship's side.
-	part({
-		Name = "Gangway",
-		Size = Vector3.new(14, 0.4, 4.5),
-		CFrame = CFrame.new(12.5, DECK_Y + 0.15, GANGWAY_Z),
-		Material = Enum.Material.WoodPlanks,
-		Color = Color3.fromRGB(120, 90, 60),
-		Parent = parent,
-	})
-	for side = -1, 1, 2 do
-		part({ Name = "GangwayRail", Size = Vector3.new(14, 0.3, 0.3), CFrame = CFrame.new(12.5, DECK_Y + 2.4, GANGWAY_Z + side * 2.2), Material = Enum.Material.Foil, Color = Color3.fromRGB(225, 180, 70), CanCollide = false, Parent = parent })
-	end
+	-- Hover: a gentle bob (server side; slow enough to replicate smoothly).
+	task.spawn(function()
+		local t0 = os.clock()
+		while ship.Parent do
+			if not ship:GetAttribute("InCutscene") then
+				local t = os.clock() - t0
+				ship:PivotTo(SHIP_CF * CFrame.new(0, math.sin(t * 0.8) * 0.4, 0) * CFrame.Angles(math.sin(t * 0.6) * 0.01, 0, math.sin(t * 0.7) * 0.012))
+			end
+			task.wait(0.1)
+		end
+	end)
 	return ship
 end
 
--- An NPC from a HumanoidDescription (no catalog assets needed: colours + scale only),
--- with extra parts welded on for hats, armour and props.
-local function npc(name: string, displayName: string, cf: CFrame, colors: { skin: Color3, torso: Color3, legs: Color3 }, parent: Instance, height: number?): Model
-	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = colors.skin
-	description.LeftArmColor = colors.torso
-	description.RightArmColor = colors.torso
-	description.TorsoColor = colors.torso
-	description.LeftLegColor = colors.legs
-	description.RightLegColor = colors.legs
-	description.HeightScale = height or 1
-	local ok, model = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
-	end)
-	local rig: Model
-	if ok and model then
-		rig = model
-	else
-		-- Fallback figure if the rig can't be generated.
-		rig = Instance.new("Model")
-		local root = part({ Name = "HumanoidRootPart", Size = Vector3.new(2, 2, 1), Transparency = 1, CFrame = cf, Parent = rig })
-		part({ Name = "UpperTorso", Size = Vector3.new(2, 2.4, 1), Color = colors.torso, CFrame = cf, Parent = rig })
-		part({ Name = "Head", Size = Vector3.new(1.2, 1.2, 1.2), Color = colors.skin, CFrame = cf * CFrame.new(0, 1.8, 0), Parent = rig })
-		Instance.new("Humanoid").Parent = rig
-		rig.PrimaryPart = root
-	end
-	rig.Name = name
-	local humanoid = rig:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.DisplayName = displayName
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-		humanoid.NameDisplayDistance = 60
-		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	end
-	local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root then
-		root.Anchored = true
-	end
-	rig:PivotTo(cf + Vector3.new(0, 3 * (height or 1), 0))
-	rig.Parent = parent
-	return rig
-end
-
-local function attach(rig: Model, limbName: string, props: { [string]: any }, offset: CFrame)
-	local limb = rig:FindFirstChild(limbName) :: BasePart?
-	if not limb then
-		return
-	end
-	props.Anchored = false
-	props.CanCollide = false
-	props.CanQuery = false
-	props.Massless = true
-	props.CFrame = limb.CFrame * offset
-	props.Parent = rig
-	local p = part(props)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = limb
-	weld.Part1 = p
-	weld.Parent = p
-end
-
 local function buildCaptain(parent: Instance): Model
-	local cf = CFrame.lookAt(Vector3.new(-1.5, DECK_Y, 300), Vector3.new(-1.5, DECK_Y, 250))
-	local gray, coat = Color3.fromRGB(200, 196, 190), Color3.fromRGB(75, 78, 86)
-	local rig = npc("CaptainColloway", "Captain Colloway", cf, { skin = gray, torso = coat, legs = Color3.fromRGB(55, 57, 64) }, parent)
-	-- Captain's cap with a silver band, and an iron Gray sigil on the chest.
-	attach(rig, "Head", { Name = "Cap", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 1.35, 1.35), Material = Enum.Material.Fabric, Color = Color3.fromRGB(45, 47, 54) }, CFrame.new(0, 0.62, 0) * CFrame.Angles(0, 0, math.rad(90)))
-	attach(rig, "Head", { Name = "CapBrim", Size = Vector3.new(1.2, 0.1, 0.5), Material = Enum.Material.Fabric, Color = Color3.fromRGB(30, 30, 34) }, CFrame.new(0, 0.42, -0.7))
-	attach(rig, "Head", { Name = "CapBand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 1.4, 1.4), Material = Enum.Material.Metal, Color = Color3.fromRGB(190, 195, 205) }, CFrame.new(0, 0.42, 0) * CFrame.Angles(0, 0, math.rad(90)))
-	attach(rig, "UpperTorso", { Name = "Sigil", Size = Vector3.new(0.35, 0.35, 0.05), Material = Enum.Material.Metal, Color = Color3.fromRGB(190, 195, 205) }, CFrame.new(-0.45, 0.35, -0.52) * CFrame.Angles(0, 0, math.rad(45)))
-	local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root then
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "TalkPrompt"
-		prompt.ActionText = "Talk"
-		prompt.ObjectText = "Captain Colloway"
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 12
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = root
+	local cf = CFrame.lookAt(Vector3.new(44, PAD_Y, 199), Vector3.new(0, PAD_Y, 199))
+	local rig = NpcBuilder.npc("CaptainColloway", "Captain Colloway", cf, {
+		skin = Color3.fromRGB(200, 196, 190),
+		torso = Color3.fromRGB(96, 100, 92),
+		legs = Color3.fromRGB(70, 72, 68),
+	}, parent)
+	NpcBuilder.grayUniform(rig, true)
+	local prompt = NpcBuilder.prompt(rig, "Talk", "Captain Colloway")
+	if prompt then
 		prompt.Triggered:Connect(function(player)
 			ShipService.talk(player)
 		end)
@@ -224,13 +230,14 @@ local function buildCaptain(parent: Instance): Model
 end
 
 local function buildGuard(parent: Instance, index: number, cf: CFrame): Model
-	local armor = Color3.fromRGB(70, 72, 80)
-	local rig = npc(`ShipGuard{index}`, "Gray Legionnaire", cf, { skin = Color3.fromRGB(205, 200, 195), torso = armor, legs = Color3.fromRGB(50, 52, 58) }, parent, 1.08)
-	attach(rig, "Head", { Name = "Helm", Size = Vector3.new(1.3, 0.8, 1.3), Material = Enum.Material.Metal, Color = Color3.fromRGB(95, 98, 108) }, CFrame.new(0, 0.4, 0))
-	attach(rig, "Head", { Name = "Crest", Size = Vector3.new(0.18, 0.5, 1.2), Material = Enum.Material.Fabric, Color = Color3.fromRGB(150, 40, 40) }, CFrame.new(0, 0.95, 0))
-	attach(rig, "UpperTorso", { Name = "Chestplate", Size = Vector3.new(2.1, 1.7, 1.15), Material = Enum.Material.Metal, Color = Color3.fromRGB(105, 108, 118) }, CFrame.new(0, 0.1, 0))
-	attach(rig, "RightHand", { Name = "Spear", Size = Vector3.new(0.18, 8, 0.18), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 50, 45) }, CFrame.new(0, 2.4, 0))
-	attach(rig, "RightHand", { Name = "SpearTip", Size = Vector3.new(0.3, 0.9, 0.3), Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 170, 90) }, CFrame.new(0, 6.8, 0))
+	local rig = NpcBuilder.npc(`ShipGuard{index}`, "Gray Legionnaire", cf, {
+		skin = Color3.fromRGB(205, 200, 195),
+		torso = Color3.fromRGB(96, 100, 92),
+		legs = Color3.fromRGB(60, 62, 58),
+	}, parent, 1.08)
+	NpcBuilder.grayUniform(rig, false)
+	NpcBuilder.attach(rig, "RightHand", { Name = "Spear", Size = Vector3.new(0.18, 8, 0.18), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 50, 45) }, CFrame.new(0, 2.4, 0))
+	NpcBuilder.attach(rig, "RightHand", { Name = "SpearTip", Size = Vector3.new(0.3, 0.9, 0.3), Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 170, 90) }, CFrame.new(0, 6.8, 0))
 	return rig
 end
 
@@ -268,9 +275,9 @@ local function buildSculptor(parent: Instance, style: any)
 	end
 	-- Sculptors are Violets: robes in amethyst, silver sigils.
 	local cf = CFrame.lookAt(Vector3.new(x + 3, y + 0.9, z), Vector3.new(0, y + 0.9, z))
-	local rig = npc("Sculptor", "Sculptor Aurelian", cf, { skin = Color3.fromRGB(235, 225, 240), torso = Color3.fromRGB(110, 60, 160), legs = Color3.fromRGB(80, 40, 120) }, parent)
-	attach(rig, "UpperTorso", { Name = "Mantle", Size = Vector3.new(2.3, 0.4, 1.3), Material = Enum.Material.Foil, Color = Color3.fromRGB(210, 210, 225) }, CFrame.new(0, 0.85, 0))
-	attach(rig, "LowerTorso", { Name = "Robe", Size = Vector3.new(2.1, 3.4, 1.3), Material = Enum.Material.Fabric, Color = Color3.fromRGB(110, 60, 160) }, CFrame.new(0, -1.6, 0))
+	local rig = NpcBuilder.npc("Sculptor", "Sculptor Aurelian", cf, { skin = Color3.fromRGB(235, 225, 240), torso = Color3.fromRGB(110, 60, 160), legs = Color3.fromRGB(80, 40, 120) }, parent)
+	NpcBuilder.attach(rig, "UpperTorso", { Name = "Mantle", Size = Vector3.new(2.3, 0.4, 1.3), Material = Enum.Material.Foil, Color = Color3.fromRGB(210, 210, 225) }, CFrame.new(0, 0.85, 0))
+	NpcBuilder.attach(rig, "LowerTorso", { Name = "Robe", Size = Vector3.new(2.1, 3.4, 1.3), Material = Enum.Material.Fabric, Color = Color3.fromRGB(110, 60, 160) }, CFrame.new(0, -1.6, 0))
 	actors.sculptorSpot = CFrame.lookAt(Vector3.new(x - 3, y + 0.9, z), Vector3.new(x + 3, y + 0.9, z))
 	local root = rig:FindFirstChild("HumanoidRootPart")
 	if root then
@@ -362,6 +369,9 @@ local function arrivalPayload(player: Player): { [string]: any }
 		phase = "arrive",
 		ship = actors.ship,
 		shipCf = SHIP_CF,
+		hatch = HATCH,
+		rampFoot = RAMP_FOOT,
+		padY = PAD_Y,
 		guards = actors.guards,
 		sculptor = actors.sculptor,
 		sculptorSpot = actors.sculptorSpot,
@@ -400,8 +410,9 @@ local function board(player: Player)
 		shipCf = SHIP_CF,
 		captain = actors.captain,
 		guards = actors.guards,
-		gangwayZ = GANGWAY_Z,
-		deckY = DECK_Y,
+		hatch = HATCH,
+		rampFoot = RAMP_FOOT,
+		padY = PAD_Y,
 		worldName = target.displayName,
 		rankColor = colorOf(target.requiredRank),
 		seconds = DEPART_SECONDS,
@@ -474,11 +485,12 @@ function ShipService.start()
 	folder.Name = "ShipDock"
 	folder.Parent = root
 	local world = WorldConfig.getCurrentWorld()
+	buildSkyport(folder, WorldStyles.get(world.id))
 	actors.ship = buildShip(folder)
 	actors.captain = buildCaptain(folder)
 	actors.guards = {
-		buildGuard(folder, 1, CFrame.lookAt(Vector3.new(4, DECK_Y, GANGWAY_Z - 4), Vector3.new(-10, DECK_Y, GANGWAY_Z - 4))),
-		buildGuard(folder, 2, CFrame.lookAt(Vector3.new(4, DECK_Y, GANGWAY_Z + 4), Vector3.new(-10, DECK_Y, GANGWAY_Z + 4))),
+		buildGuard(folder, 1, CFrame.lookAt(Vector3.new(49, PAD_Y, 185.5), Vector3.new(0, PAD_Y, 185.5))),
+		buildGuard(folder, 2, CFrame.lookAt(Vector3.new(49, PAD_Y, 194.5), Vector3.new(0, PAD_Y, 194.5))),
 	}
 	buildSculptor(folder, WorldStyles.get(world.id))
 
