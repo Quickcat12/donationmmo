@@ -1,5 +1,5 @@
 --!strict
--- The Sky Ladder: every world above this one, floating in the sky behind the portal,
+-- The Sky Ladder: a preview of every world above this one, floating behind the portal,
 -- climbing toward Celestial. Each island is dressed in its own class's look (WorldStyles)
 -- and labeled with the level that unlocks it, with a beam of light linking them.
 --
@@ -96,8 +96,9 @@ local function buildWaterfall(island: Model, center: Vector3, radius: number, an
 	local edge = center + Vector3.new(math.cos(angle) * radius * 0.95, 1, math.sin(angle) * radius * 0.95)
 	local fall = part({
 		Name = "Waterfall",
-		Size = Vector3.new(radius * 0.18, radius * 1.4, 0.6),
-		CFrame = CFrame.lookAt(edge - Vector3.new(0, radius * 0.7, 0), center - Vector3.new(0, radius * 0.7, 0)),
+		-- Kept short so it stays inside the shield.
+		Size = Vector3.new(radius * 0.18, radius * 0.9, 0.6),
+		CFrame = CFrame.lookAt(edge - Vector3.new(0, radius * 0.45, 0), center - Vector3.new(0, radius * 0.45, 0)),
 		Material = Enum.Material.Glass,
 		Color = color,
 		Transparency = 0.35,
@@ -113,6 +114,91 @@ local function buildWaterfall(island: Model, center: Vector3, radius: number, an
 	mist.Speed = NumberRange.new(2, 4)
 	mist.EmissionDirection = Enum.NormalId.Bottom
 	mist.Parent = fall
+end
+
+-- Seals an island off: a shimmering force-field dome (solid, so nothing can fly in)
+-- plus a cloud bank and drifting fog. These are previews of worlds that live on other
+-- servers - the shield and haze say "not here, not yet: go through the portal".
+local function sealIsland(island: Model, center: Vector3, radius: number, accent: Color3)
+	local dome = part({
+		Name = "Shield",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1, 1, 1) * radius * 2.7,
+		CFrame = CFrame.new(center + Vector3.new(0, radius * 0.15, 0)),
+		Material = Enum.Material.ForceField,
+		Color = accent,
+		Transparency = 0.15,
+		Parent = island,
+	})
+	dome.CanCollide = true -- a real barrier, e.g. against Jetpack flights
+	dome.CastShadow = false
+
+	-- Frosted inner globe: the island is always glimpsed through haze, from any
+	-- distance, never seen crisp - it's a preview, not a place.
+	local frost = part({
+		Name = "Frost",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1, 1, 1) * radius * 2.62,
+		CFrame = dome.CFrame,
+		Material = Enum.Material.SmoothPlastic,
+		Color = Color3.fromRGB(225, 232, 248):Lerp(accent, 0.15),
+		Transparency = 0.72,
+		Parent = island,
+	})
+	frost.CastShadow = false
+
+	-- Cloud bank wrapped around the island's base.
+	local cloud = part({
+		Name = "CloudBank",
+		Size = Vector3.new(radius * 2.6, radius * 0.4, radius * 2.6),
+		CFrame = CFrame.new(center - Vector3.new(0, radius * 0.35, 0)),
+		Transparency = 1,
+		Parent = island,
+	})
+	local puffs = Instance.new("ParticleEmitter")
+	puffs.Name = "Clouds"
+	puffs.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	puffs.Color = ColorSequence.new(Color3.fromRGB(245, 247, 255), Color3.fromRGB(215, 222, 240))
+	puffs.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, 0.25),
+		NumberSequenceKeypoint.new(0.75, 0.3),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	puffs.Size = NumberSequence.new(radius * 0.7, radius * 1.1)
+	puffs.Lifetime = NumberRange.new(10, 14)
+	puffs.Rate = 14
+	puffs.Speed = NumberRange.new(0.5, 1.5)
+	puffs.SpreadAngle = Vector2.new(180, 20)
+	puffs.RotSpeed = NumberRange.new(-6, 6)
+	puffs.LockedToPart = true
+	puffs.LightEmission = 0.15
+	puffs.Parent = cloud
+
+	-- Fog drifting through the island itself, so it's glimpsed rather than seen.
+	local veil = part({
+		Name = "FogVeil",
+		Size = Vector3.new(radius * 2.2, radius * 1.1, radius * 2.2),
+		CFrame = CFrame.new(center + Vector3.new(0, radius * 0.25, 0)),
+		Transparency = 1,
+		Parent = island,
+	})
+	local fog = Instance.new("ParticleEmitter")
+	fog.Name = "Fog"
+	fog.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	fog.Color = ColorSequence.new(Color3.fromRGB(230, 235, 248))
+	fog.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.4, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fog.Size = NumberSequence.new(radius * 0.5, radius * 0.8)
+	fog.Lifetime = NumberRange.new(8, 12)
+	fog.Rate = 9
+	fog.Speed = NumberRange.new(0.3, 1)
+	fog.SpreadAngle = Vector2.new(180, 180)
+	fog.LockedToPart = true
+	fog.Parent = veil
 end
 
 -- One floating island in a higher world's style.
@@ -207,7 +293,7 @@ local function buildIsland(parent: Instance, world: WorldConfig.WorldInfo, cente
 	local anchor = part({
 		Size = Vector3.new(1, 1, 1),
 		Transparency = 1,
-		CFrame = CFrame.new(top + Vector3.new(0, radius * 0.35, 0)),
+		CFrame = CFrame.new(top + Vector3.new(0, radius * 1.55, 0)),
 		Parent = island,
 	})
 	local board = Instance.new("BillboardGui")
@@ -219,7 +305,7 @@ local function buildIsland(parent: Instance, world: WorldConfig.WorldInfo, cente
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.fromScale(1, 0.6)
 	title.BackgroundTransparency = 1
-	title.Text = string.upper(world.displayName)
+	title.Text = `🔒 {string.upper(world.displayName)}`
 	title.Font = Enum.Font.GothamBlack
 	title.TextScaled = true
 	title.TextColor3 = p.accent
@@ -229,12 +315,14 @@ local function buildIsland(parent: Instance, world: WorldConfig.WorldInfo, cente
 	sub.Size = UDim2.fromScale(1, 0.4)
 	sub.Position = UDim2.fromScale(0, 0.6)
 	sub.BackgroundTransparency = 1
-	sub.Text = `World {world.order} · Lv {world.requiredLevel}+ · x{world.xpMultiplier} XP`
+	sub.Text = `Reach Lv {world.requiredLevel} · travel by the Portal`
 	sub.Font = Enum.Font.GothamBold
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.fromRGB(240, 240, 245)
 	sub.TextStrokeTransparency = 0.3
 	sub.Parent = board
+
+	sealIsland(island, center, radius, p.accent)
 
 	island.Parent = parent
 	CollectionService:AddTag(island, "SkyLadderIsland")
