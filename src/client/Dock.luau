@@ -39,7 +39,11 @@ local DESIGN_HEIGHT = 720
 
 local rail: Frame? = nil
 local panels: { GuiObject } = {}
-local scaled: { { scale: UIScale, min: number } } = {}
+local scaled: { { scale: UIScale, min: number, fit: GuiObject? } } = {}
+
+-- Screen space panels must stay out of: the HUD on top, the dock/hotbar at the bottom.
+local TOP_RESERVED = 140
+local BOTTOM_RESERVED = 150
 local badges: { [string]: TextLabel } = {}
 
 -- The widest fixed element (streak chip + HUD bar) is ~560px; keep it on screen in
@@ -54,19 +58,31 @@ end
 
 local function refreshScale()
 	local s = currentScale()
+	local camera = Workspace.CurrentCamera
+	local viewportHeight = camera and camera.ViewportSize.Y or DESIGN_HEIGHT
 	for _, entry in scaled do
-		entry.scale.Scale = math.max(s, entry.min)
+		local value = math.max(s, entry.min)
+		local fit = entry.fit
+		if fit and fit.AbsoluteSize.Y > 0 then
+			-- Panels shrink further if needed to fit between the HUD and the dock.
+			local designHeight = fit.Size.Y.Offset
+			local room = viewportHeight - TOP_RESERVED - BOTTOM_RESERVED
+			if designHeight > 0 then
+				value = math.min(value, math.max(0.4, room / designHeight))
+			end
+		end
+		entry.scale.Scale = value
 	end
 end
 
 -- Adds a viewport-driven UIScale to any GuiObject (panels, the HUD bar...).
 -- `minScale` keeps touch targets usable: the dock never shrinks below ~48pt buttons.
-function Dock.autoScale(object: GuiObject, minScale: number?)
+function Dock.autoScale(object: GuiObject, minScale: number?, fitBetweenBars: boolean?)
 	local existing = object:FindFirstChild("ResponsiveScale")
 	local scale: UIScale = if existing and existing:IsA("UIScale") then existing else Instance.new("UIScale")
 	scale.Name = "ResponsiveScale"
 	scale.Parent = object
-	table.insert(scaled, { scale = scale, min = minScale or 0 })
+	table.insert(scaled, { scale = scale, min = minScale or 0, fit = if fitBetweenBars then object else nil })
 	refreshScale()
 end
 
@@ -152,7 +168,10 @@ function Dock.registerPanel(panel: GuiObject)
 		return
 	end
 	table.insert(panels, panel)
-	Dock.autoScale(panel)
+	Dock.autoScale(panel, 0, true)
+	-- Centre in the space between the HUD and the dock rather than the whole screen.
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.new(0.5, 0, 0.5, (TOP_RESERVED - BOTTOM_RESERVED) / 2)
 	-- Every panel gets the same big close button: on a phone there's no Escape key and
 	-- reaching back to the rail to close is awkward.
 	if not panel:FindFirstChild("DockClose") then
@@ -176,6 +195,7 @@ function Dock.registerPanel(panel: GuiObject)
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
 			Dock.closeAll(panel)
+			refreshScale()
 		end
 	end)
 end
