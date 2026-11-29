@@ -303,3 +303,25 @@ Done offline. Everything type-checks with luau-lsp; nothing has been play-tested
 - Still to do: set Max Players to 30 on Creator Hub (Configure → Places → server size);
   it's currently 60. Turn on Allow HTTP Requests if the gamepass auto-discovery
   (roproxy) should work. Publishing hasn't happened; the owner decides when.
+
+## 10. Session 2026-11-06 → 2026-11-28 (local): world ladder, staff panel, lobby items
+
+- **World ladder**: src/server/World/WorldStyles.luau gives each of the 10 worlds its own
+  look on the shared island layout (Celestial floats). There are 9 world places in the
+  experience; their ids are in WorldConfig. **All 10 places were published 2026-11-28**
+  (still private). Travel was tested: Staff → Send to World → Green District worked.
+  The arrival gate sends under-level players home (staff are exempt). In Studio, set the
+  Workspace attribute "PreviewWorld" = "<world id>" to preview a world, and clear it
+  afterwards.
+- **Staff panel** (AdminService/AdminController/AdminConfig): gated by the owning group's
+  rank ≥ AdminConfig.MinGroupRank (200, adjust to your staff roles). Studio = everyone.
+- **Lobby items** (ItemConfig/ItemService/ItemsController): Tokens are 5% of final XP.
+  The Token shop has world-gated stock; the Gamepass store items are Hoverbike, Jetpack,
+  Robux Rain Gun and Rainbow Trail. Models: art/blender/items.py → ServerStorage.ItemAssets
+  (imported into the place; not yet exported to assets/ItemAssets.rbxm because the macOS
+  save sheet couldn't be driven - export it by hand and map it like LobbyAssets).
+- **Studio saves** go to PlayerData_v1_Studio (separate from live data).
+- **Not done**: item Game Passes and XP Shop products aren't created yet (every gamepassId
+  and productId is 0). Rotate the Open Cloud key, then run
+  scripts/monetization/create_products.py, which now creates the item passes too. Max
+  Players is still 60 (should be 30, set on Creator Hub).
